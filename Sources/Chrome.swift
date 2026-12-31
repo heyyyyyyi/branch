@@ -21,8 +21,9 @@ enum Browser {
         guard ["http","https","file"].contains(URL(string:url)?.scheme ?? "") else { throw URLError(.unsupportedURL) }
         return (d.atIndex(1)?.stringValue ?? url,url,d.atIndex(3)?.stringValue ?? "")
     }
-    static func open(_ n: Leaf, background:Bool) {
+    static func open(_ n: Leaf, background:Bool, done:@escaping (String?)->Void = {_ in}) {
         guard let url = URL(string:n.link), ["https","http","file"].contains(url.scheme ?? "") else {return}
+        if url.isFileURL && !FileManager.default.fileExists(atPath:url.path) {done("文件不存在，请重新关联。");return}
         if !background, let id = Int(n.tab) {
             // The only interpolated input is an integer. Check URL before reusing a tab.
             let code = """
@@ -40,14 +41,10 @@ enum Browser {
             """
             if (try? run(code).stringValue) == n.link {
                 let focus = code.replacingOccurrences(of:"return URL of t",with:"set active tab index of w to i\nset index of w to 1\nactivate\nreturn true")
-                if (try? run(focus).booleanValue) == true {return}
+                if (try? run(focus).booleanValue) == true {done(nil);return}
             }
         }
-        if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier:"com.google.Chrome") {
-            let cfg = NSWorkspace.OpenConfiguration()
-            cfg.activates = !background
-            NSWorkspace.shared.open([url],withApplicationAt:app,configuration:cfg)
-        } else { NSWorkspace.shared.open(url) }
+        Applications.launch("com.google.Chrome",target:url,fallback:url,done:done)
     }
     static func search(_ query:String) -> String {
         if let url = URL(string:query), ["http","https"].contains(url.scheme ?? ""), url.host != nil {return url.absoluteString}

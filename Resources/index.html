@@ -11,7 +11,8 @@
 <div id="first"><strong>从一条主线开始</strong><p>输入一个想推进的目标，随后可以在任意节点下新开会话、记录想法，或挂上一个网页。</p><form id="start"><input id="goal" placeholder="你的第一条工作主线" maxlength="150" required><button class="primary">创建</button></form><button id="sample">试用示例脑图 ↗</button></div>
 <div class="float nav"><button data-nav="back" title="后退 ⌃⌥←">←</button><button data-nav="next" title="前进 ⌃⌥→">→</button><button data-nav="up" title="父节点 ⌃⌥↑">↑</button><i></i><button id="jump">⌕　查找节点</button></div>
 <div class="float zoom"><button id="minus">−</button><button id="scale" title="重置缩放"></button><button id="plus">＋</button><i></i><button id="fit">适应画布</button></div>
-<div id="toast" hidden></div>
+<nav id="apps" aria-label="快速打开应用"></nav>
+<div id="toast" role="status" hidden></div>
 <aside hidden></aside>
 </main>
 <script src="board.js"></script></body></html>

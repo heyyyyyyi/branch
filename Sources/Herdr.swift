@@ -235,3 +235,21 @@ struct Herdr {
         }
     }
 }
+
+extension Herdr {
+    /// Confirm the actual server selection, not merely acceptance of the request.
+    func focusVerified(_ target:String, expectedSession:String) throws -> String {
+        let list = try agents()
+        guard let item = list.first(where:{ $0.pane == target || $0.name == target }),
+              expectedSession.isEmpty || item.session == expectedSession else {
+            throw HerdrError("unavailable","这个会话已不在原面板。点「连接 herdr」重新关联，或在详情中恢复会话。")
+        }
+        try focus(item.pane)
+        for pause in [0.03,0.09,0.18] {
+            Thread.sleep(forTimeInterval:pause)
+            if (try? current()) == item.pane {return item.pane}
+            if try agents().contains(where:{$0.pane == item.pane && $0.focused}) {return item.pane}
+        }
+        throw HerdrError("focus_failed","herdr 未确认切到目标面板。请检查当前终端连接的工作区。")
+    }
+}

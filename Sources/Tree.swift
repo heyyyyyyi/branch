@@ -18,6 +18,7 @@ struct Leaf: Codable, Equatable {
     var created = Date().timeIntervalSince1970
     var finished: Double? = nil
     var workspace: String? = nil
+    var customTitle: Bool? = nil
 }
 struct Tree: Codable {
     var nodes = [Leaf(id: "root", kind: "root", title: "我的工作台")]
@@ -82,14 +83,14 @@ struct Tree: Codable {
             let new = calendar.isDate(Date(timeIntervalSince1970:n.created), inSameDayAs:date)
             let done = n.finished.map{calendar.isDate(Date(timeIntervalSince1970:$0),inSameDayAs:date)} ?? false
             guard new || done else {continue}
-            let context = ancestors(n.parent).reversed().dropFirst().map{$0.title}.joined(separator:" / ")
-            result += "\n- " + (done ? "[x] " : "") + (context.isEmpty ? "" : context + " → ") + n.title
+            let context = ancestors(n.parent).reversed().dropFirst().map{$0.displayTitle}.joined(separator:" / ")
+            result += "\n- " + (done ? "[x] " : "") + (context.isEmpty ? "" : context + " → ") + n.displayTitle
             if n.kind == "note" || n.kind == "idea" || n.kind == "task" {
                 if !n.body.isEmpty && n.body != n.title { result += "\n  " + n.body.replacingOccurrences(of:"\n",with:"\n  ") }
             }
             if n.link.hasPrefix("https://") || n.link.hasPrefix("http://") {result += " (\(n.link))"}
         }
-        return result + "\n\n## 下次从这里继续\n\n" + ancestors(current).reversed().map{$0.title}.joined(separator:" → ") + "\n"
+        return result + "\n\n## 下次从这里继续\n\n" + ancestors(current).reversed().map{$0.displayTitle}.joined(separator:" → ") + "\n"
     }
     func save(to url: URL) throws {
         let fm = FileManager.default

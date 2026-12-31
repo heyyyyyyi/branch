@@ -1,5 +1,13 @@
 import Foundation
 
+extension Leaf {
+    // A name can be reassigned when a terminal is restarted.
+    func matches(_ agent:LiveAgent) -> Bool {
+        guard kind == "session", session.isEmpty || session == agent.session else {return false}
+        return self.agent.isEmpty ? pane == agent.pane : self.agent == agent.name
+    }
+}
+
 extension Tree {
     /// Link live sessions without moving their terminals or reading the screen.
     mutating func bindWorkspaces(_ live:[LiveAgent], labels:[String:String]) -> Int {

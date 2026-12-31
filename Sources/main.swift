@@ -1,6 +1,10 @@
 import AppKit
 import WebKit
 
+// Else the first click on the second display may only activate the window.
+final class BoardView: WKWebView {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {true}
+}
 final class Palette: NSPanel {
     override var canBecomeKey: Bool {true}
 }
@@ -16,6 +20,10 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
     var connection = "未连接"
     var busy = false
     var lastPane = ""
+    let focusQueue = DispatchQueue(label:"branch.focus",qos:.userInitiated)
+    var pending: String?
+    var navigation = 0
+    var icons = [String:String]()
     var live = [LiveAgent]()
     var labels = [String:String]()
     var syncing = false
@@ -26,6 +34,7 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         do { tree = try Tree.load(file) }
         catch { NSAlert(error:error).runModal(); NSApp.terminate(nil); return }
         guard let screen = screens.first else {fputs("No graphical display\n",stderr); NSApp.terminate(nil); return}
+        icons = Applications.icons(terminal:tree.terminal)
         let f = screen.visibleFrame.insetBy(dx:14,dy:14)
         board = NSWindow(contentRect:f,styleMask:[.titled,.resizable,.closable,.miniaturizable,.fullSizeContentView],backing:.buffered,defer:false)
         board.title = "Branch"
@@ -85,7 +94,7 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         let cfg = WKWebViewConfiguration()
         cfg.userContentController.add(self,name:"branch")
         cfg.websiteDataStore = .nonPersistent()
-        let view = WKWebView(frame:.zero,configuration:cfg)
+        let view = BoardView(frame:.zero,configuration:cfg)
         view.navigationDelegate = self
         let url = Bundle.main.url(forResource:page,withExtension:"html")!
         view.loadFileURL(url,allowingReadAccessTo:url.deletingLastPathComponent())
@@ -114,9 +123,16 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
     }
     func emit(_ save:Bool = true) {
         if save {do {try tree.save(to:file)} catch {message("未能保存 · "+error.localizedDescription)}}
-        guard let data = try? JSONEncoder().encode(tree), let json = try? JSONSerialization.jsonObject(with:data) else {return}
+        guard let data = try? JSONEncoder().encode(tree), var json = try? JSONSerialization.jsonObject(with:data) as? [String:Any],
+              var rows = json["nodes"] as? [[String:Any]] else {return}
+        for (i,n) in tree.nodes.enumerated() {
+            rows[i]["title"] = n.displayTitle
+            rows[i]["destination"] = n.destination
+            rows[i]["project"] = Leaf.safeProject(n.path)
+        }
+        json["nodes"] = rows
         let payload:[String:Any] = ["tree":json,"connected":connection,"path":path,"conflicts":unavailable,"agents":live.map{["pane":$0.pane,"name":$0.title,"status":$0.status,"group":labels[$0.workspace] ?? $0.workspace]}]
-        send(map,"state",payload)
+        send(map,"state",payload.merging(["icons":icons]) {x,_ in x})
         send(input,"state",payload)
     }
     func message(_ s:String) {send(map,"toast",["text":s]);tray.button?.toolTip = s}
@@ -133,28 +149,7 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         let prior = tree.current
         if direction == "up" {tree.select(tree.node(prior)?.parent ?? "")}
         else {tree.move(direction == "back" ? -1 : 1)}
-        if prior != tree.current { activate(tree.current) }
-    }
-    func terminal() {
-        if let running = NSRunningApplication.runningApplications(withBundleIdentifier:tree.terminal).first {
-            running.activate(options:[])
-        } else {message("请先在所选终端运行 herdr")}
-    }
-    func activate(_ id:String) {
-        guard let n = tree.node(id) else {return}
-        tree.select(id)
-        emit()
-        if n.kind == "session" {
-            let target = n.agent.isEmpty ? n.pane : n.agent
-            if target.isEmpty {message("还没有可返回的会话");return}
-            DispatchQueue.global().async {
-                do {
-                    try Herdr().focus(target)
-                    DispatchQueue.main.async { if self.tree.current == id { self.lastPane = n.pane; self.terminal() } }
-                } catch {DispatchQueue.main.async {self.message("无法聚焦 · "+error.localizedDescription)}}
-            }
-        } else if !n.link.isEmpty {Browser.open(n,background:false)}
-        else if ["note","idea","bookmark"].contains(n.kind) { send(map,"detail",["id":id]) }
+        if prior != tree.current { activate(tree.current,restore:true) }
     }
     func launch(_ leaf:Leaf,_ focus:Bool,resume:Bool = false) {
         let id = leaf.id
@@ -176,13 +171,14 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
                 self.tree.edit(id) { $0.pane = pane; $0.status = problem.isEmpty ? "idle":"error" }
                 self.emit()
                 if !problem.isEmpty {self.message(problem)}
-                if focus && self.tree.current == id && !pane.isEmpty { self.lastPane = pane; self.terminal() }
+                if focus && self.tree.current == id && !pane.isEmpty { self.lastPane = pane; self.openApp("terminal",leaf:leaf) }
             }
         }
     }
     func poll() {
         guard syncing,!busy else {return}
         busy = true
+        let ticket = navigation
         DispatchQueue.global().async {
             do {
                 let h = Herdr()
@@ -196,7 +192,7 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
                     self.labels = workspaceLabels
                     self.connection = "已连接"
                     for n in old where n.kind == "session" && n.status != "starting" {
-                        if let a = agents.first(where:{n.agent.isEmpty ? $0.pane == n.pane && (n.session.isEmpty || n.session == $0.session) : $0.name == n.agent}) {
+                        if let a = agents.first(where:n.matches) {
                             self.tree.edit(n.id) {
                                 $0.status = a.status; $0.pane = a.pane
                                 if !a.session.isEmpty { $0.session = a.session }
@@ -204,7 +200,7 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
                         } else if n.status != "error" {self.tree.edit(n.id){$0.status = "offline"}}
                     }
                     let previous = self.tree.current
-                    if !pane.isEmpty && pane != self.lastPane && !self.panel.isVisible {
+                    if self.pending == nil && ticket == self.navigation && !pane.isEmpty && pane != self.lastPane && !self.panel.isVisible {
                         self.lastPane = pane
                         if let n = self.tree.nodes.first(where:{$0.pane == pane && $0.status != "offline" && $0.status != "error" && $0.kind == "session" && !self.tree.ancestors($0.id).contains(where:{$0.archived})}) { self.tree.select(n.id) }
                     }
@@ -246,16 +242,27 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         case "hide":hide()
         case "connect":syncing = true; poll()
         case "open":hide();activate(id)
-        case "select":tree.select(id);emit()
+        case "select":beginNavigation();tree.select(id);emit()
+        case "app":hide();beginNavigation();openApp(text,from:id)
+        case "pin":
+            guard let parent = tree.node(id) else {return}
+            if text == "vscode" {
+                guard let path = tree.projectPath(id) ?? choose(true),Leaf.safeProject(path) else {return}
+                if let existing = tree.nodes.first(where:{$0.parent == id && $0.kind == text && $0.path == path && !$0.archived}) {
+                    activate(existing.id); return
+                }
+                let leaf = Leaf(parent:parent.id,kind:text,title:(path as NSString).lastPathComponent,path:path)
+                tree.append(leaf,focus:false);emit()
+            }
         case "back","next","up":navigate(action)
         case "collapse":tree.edit(id){$0.collapsed.toggle()};emit()
         case "move":tree.reparent(id,text);emit()
         case "archive":tree.archive(id);emit()
         case "edit":
-            if !text.isEmpty {tree.edit(id){$0.title = text; $0.body = d["body"] as? String ?? $0.body};emit()}
+            if !text.isEmpty {tree.edit(id){$0.title = text; $0.customTitle = true; $0.body = d["body"] as? String ?? $0.body};emit()}
         case "done":tree.edit(id){$0.finished = $0.finished == nil ? Date().timeIntervalSince1970 : nil};emit()
         case "directory":if let p = choose(true) {tree.edit(id){$0.path = p};emit()}
-        case "terminal":tree.terminal = text;emit()
+        case "terminal":tree.terminal = text;icons = Applications.icons(terminal:text);emit()
         case "journal":send(map,"journal",["text":tree.journal()])
         case "copy":NSPasteboard.general.clearContents();NSPasteboard.general.setString(text,forType:.string); self.message("已复制")
         case "export":
@@ -271,7 +278,7 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
             self.message(count == 0 ? "已有会话都已关联" : "已关联 "+String(count)+" 个会话")
         case "bind":
             guard let a = live.first(where:{$0.pane == text}) else {return}
-            if let n = tree.nodes.first(where:{$0.pane == text && $0.kind == "session" && !$0.archived && $0.status != "offline"}) {tree.select(n.id)}
+            if let n = tree.nodes.first(where:{$0.matches(a) && !tree.ancestors($0.id).contains(where:{$0.archived})}) {tree.select(n.id)}
             else {tree.append(Leaf(parent:id,kind:"session",title:a.title,path:a.cwd,pane:a.pane,agent:a.name,session:a.session,status:a.status,workspace:a.workspace),focus:true)}
             emit()
         case "resume":
@@ -281,6 +288,7 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         case "create":
             guard let kind = d["kind"] as? String,tree.node(id) != nil else {return}
             let focus = (d["background"] as? Bool) != true
+            if focus && kind != "bookmark" && kind != "chrome" {beginNavigation()}
             var n = Leaf(parent:id,kind:kind,title:String(text.prefix(54)),body:text)
             hide()
             switch kind {
@@ -297,10 +305,25 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
                 tree.append(n,focus:focus)
                 launch(n,focus)
                 return
+            case "vscode":
+                let inherited = tree.projectPath(id)
+                guard let folder = inherited ?? choose(true), Leaf.safeProject(folder) else {return}
+                n.path = folder
+                n.title = text.isEmpty ? (folder as NSString).lastPathComponent : text
+            case "notion":
+                if !text.isEmpty {
+                    let pieces = text.split(maxSplits:1,whereSeparator:{$0.isWhitespace})
+                    guard let url = Leaf.notionURL(String(pieces[0])) else {
+                        showBoard();self.message("请输入 Notion 页面链接，后面可以加空格和名称。");return
+                    }
+                    n.link = url.absoluteString
+                    let slug = url.lastPathComponent.removingPercentEncoding ?? url.lastPathComponent
+                    let label = slug.replacingOccurrences(of:#"[-]?[a-fA-F0-9]{32}$"#,with:"",options:.regularExpression).replacingOccurrences(of:"-",with:" ")
+                    n.title = pieces.count > 1 ? String(pieces[1]) : (label.isEmpty ? "Notion 页面" : label)
+                } else { n.title = "Notion" }
             case "search":
                 guard !text.isEmpty else {return}
                 n.link = Browser.search(text)
-                if focus {Browser.open(n,background:false)}
             case "chrome":
                 do {
                     let (title,url,tab) = try Browser.capture()
@@ -331,6 +354,7 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
             }
             tree.append(n,focus:focus && kind != "chrome")
             emit()
+            if focus && ["vscode","notion","search"].contains(kind) { openApp(n.destination,leaf:n) }
         default:break
         }
     }

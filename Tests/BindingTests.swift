@@ -11,6 +11,9 @@ import Foundation
         precondition(tree.nodes.filter{$0.kind == "task"}.count == 2)
         precondition(tree.bindWorkspaces(agents,labels:[:]) == 0)
         precondition(tree.nodes.count == 6)
+        let original = Leaf(kind:"session",pane:"w1:p1",agent:"work",session:"first")
+        let reused = LiveAgent(pane:"w1:p1",name:"work",status:"idle",session:"second",cwd:"/tmp",workspace:"w1",title:"Next",focused:true)
+        precondition(!original.matches(reused))
         print("Workspace binding tests passed")
     }
 }

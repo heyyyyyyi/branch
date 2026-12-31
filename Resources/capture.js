@@ -9,12 +9,14 @@ const modes = [
   ['i','想法','idea','记下一个想法'],
   ['n','笔记','note','补充笔记或结论'],
   ['g','搜索','search','在 Chrome 打开网址或用 Google 搜索'],
+  ['v','VS Code','vscode','关联当前项目目录 · 没有目录时选择文件夹'],
+  ['o','Notion','notion','粘贴链接和可选名称 · 留空关联应用'],
   ['c','收藏','chrome','收藏 Chrome 当前标签页，可选填名称'],
   ['f','文件','file','关联本地 HTML、PDF、文本或图片'],
   ['b','书签','bookmark','保存最近的终端输出，快照可能含敏感信息'],
   ['j','跳转','jump','查找并返回一个节点']
 ];
-let nodes = new Map(), mode = 0, parent = 'root', index = 0, items = [];
+let nodes = new Map(), recent = [], mode = 0, parent = 'root', index = 0, items = [];
 let menu = '', maxRows = 10, previousHeight = 64, saved = '';
 function path(id) {
   const parts = [];
@@ -49,9 +51,18 @@ function draw() {
       key.startsWith(help[1].toLowerCase()) ? [{key:'/'+key,label,detail,i}] : []);
   } else if(menu==='jump') {
     const needle = q.value.toLowerCase().trim();
-    for(const n of nodes.values()) {
-      if(!(n.title+' '+n.body).toLowerCase().includes(needle) || path(n.id)===null) continue;
-      items.push({label:n.title,detail:path(n.parent),id:n.id});
+    for(const [key,label] of [['terminal','Terminal'],['vscode','VS Code'],['chrome','Chrome'],['notion','Notion']]) {
+      if(needle && (key+' '+label).toLowerCase().includes(needle)) items.push({label,detail:'打开应用',app:key});
+    }
+    const names={terminal:'Terminal',vscode:'VS Code',chrome:'Chrome',notion:'Notion'};
+    const ordered = new Set([...recent, ...nodes.keys()]);
+    for(const id of ordered) {
+      const n=nodes.get(id);
+      if(!n || (!needle && (id===parent || id==='root')) || path(id)===null) continue;
+      const app=names[n.destination]||'';
+      if(!(n.title+' '+n.body+' '+n.destination+' '+app).toLowerCase().includes(needle))continue;
+      const context=path(n.parent)?.split('  /  ').slice(1).join(' / ');
+      items.push({label:n.title,detail:[app,context].filter(Boolean).join(' · '),id});
     }
   }
   options.replaceChildren();
@@ -94,11 +105,12 @@ function submit(background) {
     return;
   }
   if(menu==='jump') {
-    if(items[index]) post('open',{id:items[index].id});
+    if(items[index]?.app) post('app',{text:items[index].app,id:parent});
+    else if(items[index]) post('open',{id:items[index].id});
     return;
   }
   const kind=modes[mode][2], text=q.value.trim();
-  if(!text && !['chrome','file','bookmark'].includes(kind)) return;
+  if(!text && !['chrome','file','bookmark','notion','vscode'].includes(kind)) return;
   post('create',{kind,id:parent,text,background});
 }
 function parse() {
@@ -138,6 +150,7 @@ $('#help').onclick=()=>{
 window.receive=(event,p)=>{
   if(event==='state') {
     nodes=new Map(p.tree.nodes.map(n=>[n.id,n]));
+    recent=p.tree.history.slice(0,p.tree.cursor+1).reverse();
     if(menu==='jump') draw();
   }
   if(event==='open') {

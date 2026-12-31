@@ -44,6 +44,12 @@ struct HerdrTests {
         precondition(focus == pane)
         try client.focus(pane)
         precondition(calls.last == ["agent","focus",pane])
+        let confirmed = try client.focusVerified(name,expectedSession:session)
+        precondition(confirmed == pane)
+        do {
+            _ = try client.focusVerified(name,expectedSession:"different-session")
+            fatalError("Must not focus a reused pane")
+        } catch let e as HerdrError {precondition(e.code == "unavailable")}
         let text = try client.read(pane)
         precondition(text == "foo\nbar")
         calls.removeAll()
