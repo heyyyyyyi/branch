@@ -7,6 +7,9 @@ struct LiveAgent {
     let status: String
     let session: String
     let cwd: String
+    let workspace: String
+    let title: String
+    let focused: Bool
 }
 
 /// A failed launch can leave a live tab. Keep that handle so that the user can
@@ -65,6 +68,17 @@ struct Herdr {
         return result
     }
 
+    func workspaceLabels() throws -> [String:String] {
+        let response = try request(["workspace","list"])
+        var labels = [String:String]()
+        for w in response["workspaces"] as? [Object] ?? [] {
+            if let id = w["workspace_id"] as? String, let label = w["label"] as? String, !label.isEmpty {
+                labels[id] = label
+            }
+        }
+        return labels
+    }
+
     func current() throws -> String {
         let response = try request(["pane", "current"])
         guard let pane = response["pane"] as? Object, let id = pane["pane_id"] as? String else {
@@ -84,9 +98,13 @@ struct Herdr {
                let value = info?["value"] as? String, UUID(uuidString: value) != nil {
                 session = value
             }
+            let workspace = row["workspace_id"] as? String ?? String(pane.prefix { $0 != ":" })
+            let title = ["name","terminal_title_stripped","title","agent"].compactMap { row[$0] as? String }
+                .map {$0.trimmingCharacters(in:.whitespacesAndNewlines)}.first { !$0.isEmpty } ?? "Agent"
             return LiveAgent(pane: pane, name: row["name"] as? String ?? "",
                              status: row["agent_status"] as? String ?? "unknown", session: session,
-                             cwd: row["foreground_cwd"] as? String ?? row["cwd"] as? String ?? "")
+                             cwd: row["foreground_cwd"] as? String ?? row["cwd"] as? String ?? "",
+                             workspace:workspace, title:String(title.prefix(55)), focused:row["focused"] as? Bool ?? false)
         }
     }
 
@@ -110,9 +128,9 @@ struct Herdr {
         return text
     }
 
-    func start(name: String, cwd: String, prompt: String, focus: Bool) throws -> String {
+    func start(name: String, cwd: String, prompt: String, focus: Bool, workspace: String = "") throws -> String {
         guard !prompt.contains("\0") else { throw HerdrError("invalid_prompt", "任务中包含无效字符。") }
-        return try launch(name: name, cwd: cwd, prompt: prompt, focus: focus, args: [])
+        return try launch(name: name, cwd: cwd, prompt: prompt, focus: focus, args: [], workspace: workspace)
     }
 
     func resume(name: String, cwd: String, session: String) throws -> String {
@@ -120,12 +138,16 @@ struct Herdr {
         return try launch(name: name, cwd: cwd, prompt: "", focus: true, args: ["--", "resume", session])
     }
 
-    private func launch(name: String, cwd: String, prompt: String, focus: Bool, args: [String]) throws -> String {
+    private func launch(name: String, cwd: String, prompt: String, focus: Bool, args: [String], workspace: String = "") throws -> String {
         guard name.range(of: #"^[a-z][a-z0-9_-]{0,31}\z"#, options: .regularExpression) != nil else {
             throw HerdrError("invalid_name", "herdr 会话名称需要以小写字母开头，最长 32 个字符。")
         }
         let path = (cwd as NSString).expandingTildeInPath
         var tabArgs = ["tab", "create", "--label", name, focus ? "--focus" : "--no-focus"]
+        if !workspace.isEmpty {
+            try validateTarget(workspace)
+            tabArgs += ["--workspace",workspace]
+        }
         if !path.isEmpty {
             var directory: ObjCBool = false
             guard path.hasPrefix("/"), FileManager.default.fileExists(atPath: path, isDirectory: &directory),

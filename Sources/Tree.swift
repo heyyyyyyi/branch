@@ -17,6 +17,7 @@ struct Leaf: Codable, Equatable {
     var archived = false
     var created = Date().timeIntervalSince1970
     var finished: Double? = nil
+    var workspace: String? = nil
 }
 struct Tree: Codable {
     var nodes = [Leaf(id: "root", kind: "root", title: "我的工作台")]

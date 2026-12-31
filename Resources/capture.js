@@ -1,63 +1,147 @@
 'use strict';
-const $=s=>document.querySelector(s), q=$('#query');
-const post=(action,args={})=>window.webkit.messageHandlers.branch.postMessage({action,...args});
-const modes=[
- ['t','步骤','task','添加一个工作步骤'],
- ['s','会话','session','在新 herdr 标签启动 Codex，发送输入的任务'],
- ['r','调研','research','新建 Codex 调研会话，提示只读 · 仍使用当前目录'],
- ['i','想法','idea','留下一个稍后再看的想法'],
- ['n','笔记','note','记录判断或结论'],
- ['g','搜索','search','在 Chrome 打开网址或用 Google 搜索'],
- ['c','收藏','chrome','保存 Chrome 前台页的标题和网址 · 可选填名称'],
- ['f','文件','file','选择本地 HTML、PDF、文本或图片'],
- ['b','书签','bookmark','保存当前会话最近的终端输出，可能包含敏感内容'],
- ['j','跳转','jump','查找节点']
+const $ = selector => document.querySelector(selector);
+const q = $('#query'), options = $('#options');
+const post = (action,args={}) => window.webkit.messageHandlers.branch.postMessage({action,...args});
+const modes = [
+  ['t','步骤','task','添加一个工作步骤'],
+  ['s','会话','session','在 herdr 中启动 Codex'],
+  ['r','调研','research','启动 Codex 调研，沿用当前目录，只读为提示词约定'],
+  ['i','想法','idea','记下一个想法'],
+  ['n','笔记','note','补充笔记或结论'],
+  ['g','搜索','search','在 Chrome 打开网址或用 Google 搜索'],
+  ['c','收藏','chrome','收藏 Chrome 当前标签页，可选填名称'],
+  ['f','文件','file','关联本地 HTML、PDF、文本或图片'],
+  ['b','书签','bookmark','保存最近的终端输出，快照可能含敏感信息'],
+  ['j','跳转','jump','查找并返回一个节点']
 ];
-let data,mode=0,id='root',matches=[],index=0;
-function draw(){
- if(!data)return;
- const all=data.tree.nodes,node=k=>all.find(n=>n.id===k);
- let n=node(id),path=[];
- while(n){path.unshift(n.title);n=node(n.parent)}
- $('#path').textContent=path.join('   /   ');
- $('nav').replaceChildren(...modes.map(([key,name],i)=>{
-   const b=document.createElement('button');b.textContent=name;b.title='/'+key;
-   if(i===mode)b.className='active';
-   b.onclick=()=>{mode=i;index=0;if(q.value==='/')q.value='';draw();q.focus()};return b
- }));
- const [key,name,kind,tip]=modes[mode];
- $('#mode').textContent=name+' ﹀';
- $('nav').classList.toggle('expanded',q.value==='/');
- q.placeholder='/'+key+'　'+tip;
- $('#tip').textContent=tip;
- $('#hint').textContent=kind==='bookmark'?'快照可能含敏感输出，仅保存在本机':kind==='research'?'只读为提示词约定，未隔离目录':kind==='chrome'?'只在此时读取 Chrome 当前页':'Tab 切换　·　/ 查看指令　·　⇧ ↵ 后台添加';
- $('#go').textContent=(kind==='jump'?'跳转':kind==='session'||kind==='research'?'启动':'添加')+' ↵';
- if(kind==='jump'){
-   matches=all.filter(n=>{let p=n;while(p){if(p.archived)return false;p=node(p.parent)}return (n.title+' '+n.body).toLowerCase().includes(q.value.toLowerCase())});
-   index=Math.min(index,Math.max(0,matches.length-1));
-   $('#tip').textContent=matches.length?(index+1)+' / '+matches.length+'　'+matches[index].title:'没有匹配的节点';
-   $('#hint').textContent=$('#tip').textContent.slice(0,28)+'　↑ ↓'
- }
+let nodes = new Map(), mode = 0, parent = 'root', index = 0, items = [];
+let menu = '', maxRows = 10, previousHeight = 64, saved = '';
+function path(id) {
+  const parts = [];
+  for(let n = nodes.get(id); n; n = nodes.get(n.parent)) {
+    if(n.archived) return null;
+    parts.unshift(n.title);
+  }
+  return parts.join('  /  ');
 }
-function submit(background){
- const kind=modes[mode][2],text=q.value.trim();
- if(text==='/')return;
- if(kind==='jump'){if(matches[index])post('open',{id:matches[index].id});return}
- if(!text&&!['chrome','file','bookmark'].includes(kind)){q.focus();return}
- post('create',{kind,id,text,background})
+function select(i) {
+  index = Math.max(0,Math.min(items.length-1,i));
+  Array.from(options.children).forEach((row,k)=>row.setAttribute('aria-selected',String(index===k)));
+  if(items.length) {
+    q.setAttribute('aria-activedescendant','option-'+index);
+    options.children[index].scrollIntoView({block:'nearest'});
+  } else q.removeAttribute('aria-activedescendant');
 }
-q.oninput=()=>{const m=q.value.match(/^\/([a-z])\s/);if(m){const i=modes.findIndex(a=>a[0]===m[1]);if(i>=0){mode=i;q.value=q.value.slice(3)}}index=0;draw()};
+function draw() {
+  const [,name,kind,tip] = modes[mode];
+  const help = /^[/／]([a-zA-Z]*)$/.exec(q.value);
+  menu = help ? 'help' : kind==='jump' ? 'jump' : '';
+  $('#mode').hidden = !mode || !!help;
+  $('#mode').textContent = name;
+  q.placeholder = mode ? tip : '下一步想做什么？';
+  q.title = path(parent) || '';
+  $('#help').textContent = help ? '×' : '/';
+  $('#sheet').hidden = !menu;
+  q.setAttribute('aria-expanded',String(!!menu));
+  items = [];
+  if(help) {
+    items = modes.flatMap(([key,label,,detail],i) =>
+      key.startsWith(help[1].toLowerCase()) ? [{key:'/'+key,label,detail,i}] : []);
+  } else if(menu==='jump') {
+    const needle = q.value.toLowerCase().trim();
+    for(const n of nodes.values()) {
+      if(!(n.title+' '+n.body).toLowerCase().includes(needle) || path(n.id)===null) continue;
+      items.push({label:n.title,detail:path(n.parent),id:n.id});
+    }
+  }
+  options.replaceChildren();
+  if(menu) {
+    $('#location').textContent = path(parent) || '';
+    $('#hint').textContent = help ? '↑ ↓ 选择　↵ 确认　⇧ ↵ 后台添加' : '↑ ↓ 选择　↵ 跳转';
+    options.style.maxHeight = 36*maxRows+'px';
+    items.forEach((item,i)=>{
+      const b = document.createElement('button');
+      b.id = 'option-'+i; b.className = 'entry'; b.tabIndex = -1;
+      b.setAttribute('role','option');
+      for(const [tag,text] of [['code',item.key],['strong',item.label],['small',item.detail]]) {
+        if(!text) continue;
+        const el = document.createElement(tag); el.textContent = text; b.append(el);
+      }
+      b.onmousedown = e=>e.preventDefault();
+      b.onclick = ()=>{select(i);submit(false)};
+      options.append(b);
+    });
+    if(!items.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = help ? '没有这条指令，按 Esc 返回' : '没有匹配的节点';
+      options.append(empty);
+    }
+  }
+  select(index);
+  const height = 64 + (menu ? 48+36*Math.min(maxRows,Math.max(1,items.length)) : 0);
+  if(height!==previousHeight) {previousHeight=height;post('resize',{height})}
+}
+function choose(i, value='') {
+  mode=i; index=0; q.value=value; saved=''; draw(); q.focus();
+}
+function dismissHelp() {
+  q.value=saved; saved=''; index=0; draw(); q.focus();
+}
+function submit(background) {
+  if(menu==='help') {
+    if(items[index]) choose(items[index].i,saved);
+    return;
+  }
+  if(menu==='jump') {
+    if(items[index]) post('open',{id:items[index].id});
+    return;
+  }
+  const kind=modes[mode][2], text=q.value.trim();
+  if(!text && !['chrome','file','bookmark'].includes(kind)) return;
+  post('create',{kind,id:parent,text,background});
+}
+function parse() {
+  const cmd=q.value.match(/^[/／]([a-z])\s/i);
+  if(cmd) {
+    const i=modes.findIndex(m=>m[0]===cmd[1].toLowerCase());
+    if(i>=0) {choose(i,q.value.slice(cmd[0].length));return}
+  }
+  index=0;
+  draw();
+}
+q.oninput=e=>{if(!e.isComposing) parse()};
+q.oncompositionend=parse;
 document.onkeydown=e=>{
- if(e.isComposing||e.keyCode===229)return;
- if(e.key==='Escape')post('hide');
- if(e.key==='Tab'){e.preventDefault();if(q.value==='/')q.value='';mode=(mode+(e.shiftKey?-1:1)+modes.length)%modes.length;index=0;draw();q.focus()}
- if(e.key==='Enter'){e.preventDefault();submit(e.shiftKey)}
- if(modes[mode][2]==='jump'&&['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();index=Math.max(0,index+(e.key==='ArrowUp'?-1:1));draw()}
+  if(e.isComposing || e.keyCode===229) return;
+  if(e.key==='Escape') {
+    e.preventDefault();
+    if(menu==='help') dismissHelp(); else post('hide');
+  } else if(e.key==='Tab') {
+    e.preventDefault();
+    if(menu==='help'&&items.length===1) choose(items[0].i,saved);
+    else if(menu) select((index+(e.shiftKey?-1:1)+items.length)%Math.max(1,items.length));
+    else choose((mode+(e.shiftKey?-1:1)+modes.length)%modes.length,q.value);
+  } else if(e.key==='Enter') {
+    e.preventDefault();submit(e.shiftKey);
+  } else if(menu && ['ArrowUp','ArrowDown'].includes(e.key)) {
+    e.preventDefault();select(index+(e.key==='ArrowUp'?-1:1));
+  } else if(e.key==='Backspace' && !q.value && mode) {
+    e.preventDefault();choose(0);
+  }
 };
-$('#mode').onclick=()=>{$('nav').classList.toggle('expanded')};
-$('#go').onclick=e=>submit(e.shiftKey);$('#cancel').onclick=()=>post('hide');
+$('#mode').onclick=()=>choose(0,q.value);
+$('#help').onclick=()=>{
+  if(menu==='help') {dismissHelp();return}
+  saved=q.value; q.value='/'; index=0;draw();q.focus();
+};
 window.receive=(event,p)=>{
- if(event==='state'){data=p;draw()}
- if(event==='open'){id=p.id;mode=0;index=0;q.value='';draw();q.focus()}
+  if(event==='state') {
+    nodes=new Map(p.tree.nodes.map(n=>[n.id,n]));
+    if(menu==='jump') draw();
+  }
+  if(event==='open') {
+    parent=p.id;maxRows=p.maxRows;previousHeight=64;choose(0);
+  }
 };
-post('ready')
+post('ready');

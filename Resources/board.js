@@ -1,7 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s),main=$('main'),aside=$('aside');
 const post=(action,args={})=>window.webkit.messageHandlers.branch.postMessage({action,...args});
-const kinds={root:['WORKSPACE','⌘','#205e4b'],task:['步骤','◇','#36775b'],session:['Codex','>_','#3664ae'],note:['笔记','≡','#7c61b1'],idea:['想法','✧','#b67126'],bookmark:['快照','☆','#945983'],file:['文件','▧','#406d7c'],chrome:['Chrome','◎','#167b7a'],search:['搜索','⌕','#167b7a']};
+const kinds={root:['WORKSPACE','⌘'],task:['步骤','◇'],session:['Codex','>_'],note:['笔记','≡'],idea:['想法','✧'],bookmark:['快照','☆'],file:['文件','▧'],chrome:['Chrome','◎'],search:['搜索','⌕']};
 const states={starting:'启动中',working:'进行中',done:'待查看',idle:'空闲',blocked:'等你确认',offline:'离线',error:'启动异常',unknown:'未知'};
 let followFit=true,tree,ctx,active,layout=[],scale=1,x=0,y=0,drag=null,timer,side='',shape='';
 const node=id=>tree.nodes.find(n=>n.id===id);
@@ -51,21 +51,21 @@ function draw(reset,follow){
  $('#first').hidden=count.length>1;
  $('#world').hidden=count.length<=1;
  for(const {n,x:X,y:Y,parent,total} of layout){
-   const [label,icon,color]=kinds[n.kind]||kinds.task;
+   const [label,icon]=kinds[n.kind]||kinds.task;
    if(parent){
      const xp=parent.x+218,yp=parent.y+38;
      const line=document.createElementNS('http://www.w3.org/2000/svg','path');
      line.setAttribute('d','M'+xp+' '+yp+' C'+(xp+42)+' '+yp+' '+(X-42)+' '+(Y+38)+' '+X+' '+(Y+38));
-     line.setAttribute('fill','none');line.setAttribute('stroke',chain(active).includes(n)?'#498568':'#bdcec5');line.setAttribute('stroke-width','1.8');
+     line.setAttribute('fill','none');line.setAttribute('stroke',chain(active).includes(n)?'#151515':'#c4c4c4');line.setAttribute('stroke-width','1.8');
      if(['idea','note','bookmark'].includes(n.kind))line.setAttribute('stroke-dasharray','4 4');
      $('#edges').append(line)
    }
    const b=el('div','','node '+n.kind+(active===n.id?' selected':''));
-   b.style.left=X+'px';b.style.top=Y+'px';b.style.setProperty('--c',color);
+   b.style.left=X+'px';b.style.top=Y+'px';
    b.title=n.title+'\n单击打开 · 右键编辑';b.tabIndex=0;
    const meta=el('small');meta.append(el('span',icon,'glyph'),el('span',label,'type'));
    const status=el('em',n.finished?'✓ 已完成':states[n.status]||'');
-   if(n.status==='blocked'||n.status==='error')status.style.color='#b15d23';
+   if(n.status==='blocked'||n.status==='error')status.className='attention';
    meta.append(status);
    b.append(meta,el('b',n.title),button('•••',()=>detail(n.id),'more'),button('+',()=>{post('select',{id:n.id});post('capture')},'add'));
    if(total)b.append(button(n.collapsed?'+'+total:'−',()=>post('collapse',{id:n.id}),n.collapsed?'fold closed':'fold'));
@@ -110,7 +110,7 @@ function settings(){
  terminal.value=tree.terminal;terminal.onchange=()=>post('terminal',{text:terminal.value});
  aside.append(el('label','运行 herdr 的终端'),terminal,el('label','当前工作目录'),el('p',ctx.path||'首次启动 Codex 时选择'));
  row(button('选择目录',()=>{closeSide();post('directory')}));
- aside.append(el('label','键盘'),el('p','⌥ Space 或 ⌃⌥ B　快捷输入\n⌃⌥ ← / →　后退 / 前进\n⌃⌥ ↑　返回父节点\n⌥ 单击　只选中，不切换应用'));
+ aside.append(el('label','键盘'),el('p','⌃⌥ B　快捷输入\n⌃⌥ ← / →　后退 / 前进\n⌃⌥ ↑　返回父节点\n⌥ 单击　只选中，不切换应用'));
  aside.lastChild.style.whiteSpace='pre-line';
  if(ctx.conflicts.length)aside.append(el('p','快捷键冲突　'+ctx.conflicts.join('、'),'warn'));
  aside.append(el('label','归档 · 点击恢复'));
@@ -122,7 +122,15 @@ function sessionList(){
  openSide('connect','关联已有会话');
  aside.append(el('p','先在终端启动 herdr。点击会话，把它关联到当前节点下。只在你主动创建书签时读取终端输出。'));
  if(!ctx.agents.length)aside.append(el('p',ctx.connected==='已连接'?'暂无活跃的 Agent':'等待连接 herdr…'));
- for(const a of ctx.agents)aside.append(button((a.name||a.pane)+' · '+a.pane+' · '+(states[a.status]||a.status),()=>{post('bind',{text:a.pane});closeSide()},'item'));
+ if(ctx.agents.length)row(button('按工作区关联全部',()=>{post('groupAll');closeSide()},'primary'));
+ const groups=new Set(ctx.agents.map(a=>a.group));
+ for(const group of groups){
+   aside.append(el('label',group));
+   for(const a of ctx.agents.filter(a=>a.group===group)){
+     const b=button(a.name,()=>{post('bind',{text:a.pane});closeSide()},'item');
+     b.append(el('small',a.pane+' · '+(states[a.status]||a.status)));aside.append(b)
+   }
+ }
  row(button('重新连接',()=>post('connect')))
 }
 function jump(){
@@ -142,16 +150,19 @@ window.receive=(event,p)=>{
    aside.append(el('p','可直接粘贴到 Notion。导出前请检查网址和内容，终端快照正文不进入日志。'));return
  }
  if(event!=='state')return;
+ const previousAgents=JSON.stringify(ctx?.agents);
+ const previousConnection=ctx?.connected;
  const prev=active,first=!tree;ctx=p;tree=p.tree;active=tree.history[tree.cursor];
  const next=JSON.stringify(tree.nodes.map(n=>[n.id,n.parent,n.collapsed,n.archived,n.title,n.status,n.finished]));
  const reset=first||tree.nodes.length<=2&&shape!==next||(!drag&&followFit&&layout.length!==arrange(tree.nodes).length);
  $('#connect').textContent='●  '+(p.connected==='已连接'?'herdr':'连接 herdr');$('#connect').className=p.connected==='已连接'?'on':'';
  if(next!==shape||active!==prev)draw(reset,active!==prev);
  if(first&&p.conflicts.length)toast('快捷键已被占用：'+p.conflicts.join('、')+'，也可用菜单栏快捷输入');
- shape=next;if(side==='connect')sessionList()
+ shape=next;if(side==='connect'&&(previousConnection!==p.connected||previousAgents!==JSON.stringify(p.agents)))sessionList()
 };
 $('#connect').onclick=()=>{sessionList();post('connect')};
 $('#settings').onclick=settings;$('#day').onclick=()=>post('journal');$('#create').onclick=()=>post('capture');$('#jump').onclick=jump;
+$('#fish').onclick=()=>post('capture');
 $('#sample').onclick=()=>post('sample');
 $('#start').onsubmit=e=>{e.preventDefault();post('create',{id:'root',kind:'task',text:$('#goal').value});$('#goal').value=''};
 document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>post(b.dataset.nav));

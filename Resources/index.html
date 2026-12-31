@@ -1,9 +1,11 @@
 <!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:">
 <link rel="stylesheet" href="board.css"><title>Branch</title></head>
 <body class="zen">
-<header><div class="brand"><svg width="28" height="28" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#205e4b"/><path d="M10 24V8m0 11c7 0 12-4 12-10" stroke="#fff" stroke-width="2" fill="none"/><g fill="#d3f9ae"><circle cx="10" cy="8" r="3"/><circle cx="10" cy="24" r="3"/><circle cx="22" cy="9" r="3"/></g></svg>Branch</div>
-<div id="trail"></div><div class="actions"><button id="zen" title="切换专注模式 · Z">退出 Zen</button><button id="connect"></button><button id="day">今日日志</button><button id="settings">设置</button><button class="primary" id="create">＋ 新建　⌥ Space</button></div></header>
+<header><div class="brand"><svg width="28" height="28" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#111"/><path d="M10 24V8m0 11c7 0 12-4 12-10" stroke="#fff" stroke-width="2" fill="none"/><g fill="#fff"><circle cx="10" cy="8" r="3"/><circle cx="10" cy="24" r="3"/><circle cx="22" cy="9" r="3"/></g></svg>Branch</div>
+<div id="trail"></div><div class="actions"><button id="zen" title="切换专注模式 · Z">退出 Zen</button><button id="connect"></button><button id="day">今日日志</button><button id="settings">设置</button><button class="primary" id="create">＋ 新建　⌃⌥ B</button></div>
+<button id="fish" title="快捷输入　⌃⌥ B" aria-label="小鱼人 · 快捷输入"><img src="fish.svg" width="34" height="44" alt=""></button>
+</header>
 <main><div id="world"><svg id="edges" width="1" height="1"></svg><div id="leaves"></div></div>
 <section id="summary"></section>
 <div id="first"><strong>从一条主线开始</strong><p>输入一个想推进的目标，随后可以在任意节点下新开会话、记录想法，或挂上一个网页。</p><form id="start"><input id="goal" placeholder="你的第一条工作主线" maxlength="150" required><button class="primary">创建</button></form><button id="sample">试用示例脑图 ↗</button></div>

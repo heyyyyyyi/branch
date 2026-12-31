@@ -10,3 +10,5 @@ if command -v node >/dev/null; then
   node --check Resources/board.js
   node --check Resources/capture.js
 fi
+swiftc -swift-version 5 -module-cache-path .build/cache Sources/{Tree,Herdr,Binding}.swift Tests/BindingTests.swift -o .build/test-binding
+.build/test-binding

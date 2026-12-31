@@ -14,12 +14,12 @@ class Hotkeys {
             return noErr
         },1,&event,Unmanaged.passUnretained(self).toOpaque(),nil)
         var failed = [String]()
-        for (index,key) in [kVK_Space,kVK_LeftArrow,kVK_RightArrow,kVK_UpArrow,kVK_ANSI_B].enumerated() {
+        for (index,key) in [kVK_ANSI_B,kVK_LeftArrow,kVK_RightArrow,kVK_UpArrow].enumerated() {
             var ref: EventHotKeyRef?
-            let flags = index == 0 ? optionKey : optionKey|controlKey
+            let flags = optionKey|controlKey
             let result = RegisterEventHotKey(UInt32(key),UInt32(flags),EventHotKeyID(signature:sig,id:UInt32(index)),GetApplicationEventTarget(),0,&ref)
             if let ref = ref, result == noErr {handles.append(ref)}
-            else {failed.append(["⌥Space","⌃⌥←","⌃⌥→","⌃⌥↑","⌃⌥B"][index])}
+            else {failed.append(["⌃⌥B","⌃⌥←","⌃⌥→","⌃⌥↑"][index])}
         }
         return failed
     }

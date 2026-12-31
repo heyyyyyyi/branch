@@ -17,6 +17,7 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
     var busy = false
     var lastPane = ""
     var live = [LiveAgent]()
+    var labels = [String:String]()
     var syncing = false
     var unavailable = [String]()
     var path:String { tree.ancestors(tree.current).first(where:{!$0.path.isEmpty})?.path ?? "" }
@@ -36,7 +37,7 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         map = web("index")
         board.contentView = map
         board.setFrame(f,display:false)
-        panel = Palette(contentRect:NSRect(x:0,y:0,width:650,height:136),styleMask:[.nonactivatingPanel,.borderless],backing:.buffered,defer:false)
+        panel = Palette(contentRect:NSRect(x:0,y:0,width:650,height:64),styleMask:[.nonactivatingPanel,.borderless],backing:.buffered,defer:false)
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces,.fullScreenAuxiliary]
         panel.isFloatingPanel = true
@@ -47,7 +48,9 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         panel.hasShadow = true
         input = web("capture")
         input.wantsLayer = true
-        input.layer?.cornerRadius = 18
+        input.layer?.cornerRadius = 15
+        input.layer?.borderWidth = 0.65
+        input.layer?.borderColor = CGColor(gray:0,alpha:0.16)
         input.layer?.masksToBounds = true
         panel.contentView = input
         let bar = NSMenu()
@@ -68,7 +71,7 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         tray.menu = app.copy() as? NSMenu
         keys.onPress = { [weak self] index in
             guard let self else {return}
-            if index == 0 || index == 4 {
+            if index == 0 {
                 if panel.isVisible {hide()} else {showCapture()}
             } else {navigate(index == 3 ? "up" : index == 1 ? "back" : "next")}
         }
@@ -95,10 +98,14 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
     @objc func showBoard() { board.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true) }
     @objc func showCapture() {
         guard let frame = screens.last?.visibleFrame else {return}
-        panel.setFrameOrigin(NSPoint(x:frame.midX-325,y:frame.minY+frame.height*0.18))
+        // Anchor the input row, letting only the help/results area grow downwards.
+        let width = min(650,frame.width-36)
+        let top = frame.maxY - min(0.32*frame.height, max(16,frame.height-500))
+        let rows = max(1,min(10,Int((top-frame.minY-132)/36)))
+        panel.setFrame(NSRect(x:round(frame.midX-width/2),y:round(top)-64,width:width,height:64),display:true)
         panel.makeKeyAndOrderFront(nil)
         panel.makeFirstResponder(input)
-        send(input,"open",["id":tree.current])
+        send(input,"open",["id":tree.current,"maxRows":rows])
     }
     func hide() {panel.orderOut(nil)}
     func windowDidResignKey(_ note:Notification) {if (note.object as? NSWindow) === panel {hide()}}
@@ -108,7 +115,7 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
     func emit(_ save:Bool = true) {
         if save {do {try tree.save(to:file)} catch {message("未能保存 · "+error.localizedDescription)}}
         guard let data = try? JSONEncoder().encode(tree), let json = try? JSONSerialization.jsonObject(with:data) else {return}
-        let payload:[String:Any] = ["tree":json,"connected":connection,"path":path,"conflicts":unavailable,"agents":live.map{["pane":$0.pane,"name":$0.name,"status":$0.status]}]
+        let payload:[String:Any] = ["tree":json,"connected":connection,"path":path,"conflicts":unavailable,"agents":live.map{["pane":$0.pane,"name":$0.title,"status":$0.status,"group":labels[$0.workspace] ?? $0.workspace]}]
         send(map,"state",payload)
         send(input,"state",payload)
     }
@@ -160,7 +167,7 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
             do {
                 let h = Herdr()
                 if resume {pane = try h.resume(name:leaf.agent,cwd:leaf.path,session:leaf.session)}
-                else {pane = try h.start(name:leaf.agent,cwd:leaf.path,prompt:leaf.body,focus:focus)}
+                else {pane = try h.start(name:leaf.agent,cwd:leaf.path,prompt:leaf.body,focus:focus,workspace:leaf.workspace ?? "")}
             } catch {
                 pane = (error as? HerdrError)?.pane ?? ""
                 problem = error.localizedDescription
@@ -180,11 +187,13 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
             do {
                 let h = Herdr()
                 let agents = try h.agents()
-                let pane = (try? h.current()) ?? ""
+                let pane = agents.first(where:{$0.focused})?.pane ?? (try? h.current()) ?? ""
+                let workspaceLabels = (try? h.workspaceLabels()) ?? [:]
                 DispatchQueue.main.async {
                     defer {self.busy = false}
                     let old = self.tree.nodes
                     self.live = agents
+                    self.labels = workspaceLabels
                     self.connection = "已连接"
                     for n in old where n.kind == "session" && n.status != "starting" {
                         if let a = agents.first(where:{n.agent.isEmpty ? $0.pane == n.pane && (n.session.isEmpty || n.session == $0.session) : $0.name == n.agent}) {
@@ -215,6 +224,14 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         let text = (d["text"] as? String ?? "").trimmingCharacters(in:.whitespacesAndNewlines)
         switch action {
         case "ready":emit(false)
+        case "resize":
+            guard message.webView === input, panel.isVisible, let height = d["height"] as? Int else {return}
+            var rect = panel.frame
+            let newHeight = CGFloat(max(64,min(472,height)))
+            rect.origin.y = rect.maxY - newHeight
+            rect.size.height = newHeight
+            panel.setFrame(rect,display:true)
+            panel.invalidateShadow()
         case "sample":
             let task = Leaf(parent:"root",title:"示例 · 探索一篇论文")
             tree.append(task,focus:true)
@@ -247,10 +264,15 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
             if picker.runModal() == .OK, let url = picker.url {
                 do {try text.write(to:url,atomically:true,encoding:.utf8)} catch {self.message(error.localizedDescription)}
             }
+        case "groupAll":
+            let count = tree.bindWorkspaces(live, labels:labels)
+            emit()
+            send(map,"fit")
+            self.message(count == 0 ? "已有会话都已关联" : "已关联 "+String(count)+" 个会话")
         case "bind":
             guard let a = live.first(where:{$0.pane == text}) else {return}
             if let n = tree.nodes.first(where:{$0.pane == text && $0.kind == "session" && !$0.archived && $0.status != "offline"}) {tree.select(n.id)}
-            else {tree.append(Leaf(parent:id,kind:"session",title:a.name.isEmpty ? a.pane:a.name,path:a.cwd,pane:a.pane,agent:a.name,session:a.session,status:a.status),focus:true)}
+            else {tree.append(Leaf(parent:id,kind:"session",title:a.title,path:a.cwd,pane:a.pane,agent:a.name,session:a.session,status:a.status,workspace:a.workspace),focus:true)}
             emit()
         case "resume":
             guard var n = tree.node(id),n.status == "offline",!n.session.isEmpty else {return}
@@ -269,6 +291,7 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
                 if folder.isEmpty {tree.edit(id){$0.path = dir}}
                 n.path = dir
                 n.kind = "session"
+                n.workspace = tree.ancestors(id).compactMap{$0.workspace}.first
                 n.agent = "br-" + n.id.prefix(12).lowercased()
                 if kind == "research" { n.body = "请只做调研，列出证据和结论，不修改任何文件。\n" + text }
                 tree.append(n,focus:focus)
