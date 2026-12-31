@@ -61,7 +61,7 @@ function subtext(n,total){
  if(n.kind==='task')return total?total+' 个分支':'查看步骤';
  if(n.kind==='session')return 'Terminal';
  if(n.kind==='shortcut')return 'herdr · '+(node(n.targetID)?.title||'重新选择会话');
- if(n.kind==='codex')return n.status==='starting'?'正在恢复会话':n.openWith==='herdr'?'Codex · herdr':'Codex · GUI';
+ if(n.kind==='codex')return n.status==='starting'?'正在恢复会话':[n.openWith==='herdr'?'Codex · herdr':'Codex · GUI',n.codexProject].filter(Boolean).join(' · ');
  if(n.kind==='notion'||n.destination==='notion')return n.link?'Notion · 页面':'Notion';
  if(n.kind==='vscode')return 'VS Code · 项目';
  if(n.kind==='file')return 'Chrome · 本地文件';
@@ -250,6 +250,9 @@ function zen(){
 }
 $('#zen').onclick=zen;
 window.onkeydown=e=>{
+ if(e.ctrlKey&&e.altKey&&!e.metaKey&&!e.shiftKey&&e.code==='KeyB'&&!e.isComposing){
+   e.preventDefault();if(!e.repeat)post('capture');return
+ }
  if(!e.isComposing&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&e.key.toLowerCase()==='z'&&!e.target.closest('input,textarea,select'))zen();
  if(e.key==='Escape'){endDrag(true);cancelLink();closeComposer();closeSide()}
  if(!e.target.closest('input,textarea,select') && !e.isComposing){

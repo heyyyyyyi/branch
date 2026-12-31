@@ -27,3 +27,5 @@ small,footer { font-size:12px; color:#696969 }
 footer { display:flex; justify-content:space-between; gap:18px; align-items:center; height:40px; padding:0 12px }
 #hint { flex-shrink:0 }
 .empty { height:36px; display:flex; align-items:center; padding-left:12px; color:#666 }
+
+#help.route {width:auto;font:500 13px -apple-system,sans-serif;min-width:48px;padding:0 9px}

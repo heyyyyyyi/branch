@@ -26,6 +26,9 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
     var icons = [String:String]()
     var live = [LiveAgent]()
     var codexEntries = [CodexEntry]()
+    var codexProjects = [CodexProject]()
+    let projectQueue = DispatchQueue(label:"branch.projects",qos:.userInitiated)
+    var creationToken:String?
     var labels = [String:String]()
     var starting = Set<String>()
     var unavailable = [String]()
@@ -242,6 +245,8 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         case "capture":showCapture()
         case "hide":hide()
         case "connect":poll()
+        case "projects":if let view=message.webView {loadProjects(into:view)}
+        case "newProjectSession":if let view=message.webView {newProjectSession(d,from:view)}
         case "threads":loadCodexEntries()
         case "openWith":
             guard let n=tree.node(id), n.kind=="codex", ["herdr","gui"].contains(text) else {return}

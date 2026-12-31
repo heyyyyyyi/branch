@@ -1,4 +1,16 @@
 'use strict';
+function routePicker(initial='gui'){
+ const route=el('div','','route-picker');
+ const setRoute=key=>{
+   draft.route=key;
+   for(const b of route.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.route===key))
+ };
+ route.append(el('span','打开方式'));
+ for(const [key,label] of [['gui','Codex GUI'],['herdr','herdr']]){
+   const b=button(label,()=>setRoute(key));b.dataset.route=key;route.append(b)
+ }
+ setRoute(initial);return route
+}
 // The list is local to the open composer. Only the selected reference is saved.
 function sessionPicker(kind,n,target){
  const gui=kind==='codex';
@@ -9,19 +21,7 @@ function sessionPicker(kind,n,target){
  box.append(search,list,choice);
  const value={value:(gui?n?.session:n?.targetID)||'',focus:()=>search.focus()};
  let entries=null,index=0,results=[];
- const route=el('div','','route-picker');
- if(gui){
-   draft.route=n?.openWith||'gui';
-   const setRoute=key=>{
-     draft.route=key;
-     for(const b of route.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.route===key))
-   };
-   route.append(el('span','打开方式'));
-   for(const [key,label] of [['gui','Codex GUI'],['herdr','herdr']]){
-     const b=button(label,()=>setRoute(key));b.dataset.route=key;route.append(b)
-   }
-   setRoute(draft.route);box.append(route)
- }
+ if(gui)box.append(routePicker(n?.openWith||draft.route));
  function liveRows(){
    return tree.nodes.filter(a=>a.kind==='session'&&(a.status!=='offline'||a.id===value.value)).map(a=>{
      const path=(a.path||'').split('/').filter(Boolean).pop();

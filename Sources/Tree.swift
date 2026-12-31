@@ -25,6 +25,7 @@ struct Leaf: Codable, Equatable {
     var targetID: String? = nil
     var openWith: String? = nil
     var promoted: [String]? = nil
+    var codexProject: String? = nil
 }
 struct Tree: Codable {
     var nodes = [Leaf(id: "root", kind: "root", title: "我的工作台")]

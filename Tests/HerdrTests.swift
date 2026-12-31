@@ -60,6 +60,11 @@ struct HerdrTests {
         _ = try client.resume(name:name, cwd:"/tmp", session:session)
         precondition(calls.count == 2 && calls[0].contains("--focus") && calls[1].suffix(3) == ["--","resume",session])
         calls.removeAll()
+        let title = "回归检查 · 第二轮 $(echo test)"
+        _ = try client.resume(name:name, cwd:"/tmp", session:session, label:title)
+        precondition(calls.count == 2 && calls[0] == ["tab","create","--label",title,"--focus","--cwd","/tmp"])
+        precondition(calls[1].prefix(3) == ["agent","start",name] && calls[1].suffix(3) == ["--","resume",session])
+        calls.removeAll()
         status = "blocked"
         do {
             _ = try client.start(name:name, cwd:"/tmp", prompt:prompt, focus:true)

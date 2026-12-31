@@ -20,7 +20,7 @@ extension Branch {
         url == Self.original ? "原画布" : url.deletingPathExtension().lastPathComponent
     }
     func switchBoard(_ name:String?) {
-        guard starting.isEmpty else {message("会话正在启动，请稍后切换。");return}
+        guard starting.isEmpty, creationToken == nil else {message("会话正在启动，请稍后切换。");return}
         do {
             let destination:URL
             let replacement:Tree

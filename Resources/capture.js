@@ -4,6 +4,7 @@ const q = $('#query'), options = $('#options');
 const post = (action,args={}) => window.webkit.messageHandlers.branch.postMessage({action,...args});
 const modes = [
   ['t','步骤','task','添加一个工作步骤'],
+  ['p','新会话','project','输入 Codex 会话名称，回车选择项目'],
   ['s','会话','session','在 herdr 中启动 Codex'],
   ['r','调研','research','启动 Codex 调研，沿用当前目录，只读为提示词约定'],
   ['i','想法','idea','记下一个想法'],
@@ -17,6 +18,7 @@ const modes = [
   ['j','跳转','jump','查找并返回一个节点']
 ];
 let nodes = new Map(), recent = [], mode = 0, parent = 'root', index = 0, items = [];
+let sessionName='', projectRows=null, projectRoute='gui', projectError='', creating='';
 let menu = '', maxRows = 10, previousHeight = 64, saved = '';
 function path(id) {
   const parts = [];
@@ -37,16 +39,24 @@ function select(i) {
 function draw() {
   const [,name,kind,tip] = modes[mode];
   const help = /^[/／]([a-zA-Z]*)$/.exec(q.value);
-  menu = help ? 'help' : kind==='jump' ? 'jump' : '';
-  $('#mode').hidden = !mode || !!help;
-  $('#mode').textContent = name;
-  q.placeholder = mode ? tip : '下一步想做什么？';
+  menu = sessionName ? 'projects' : help ? 'help' : kind==='jump' ? 'jump' : '';
+  $('#mode').hidden = !sessionName&&(!mode || !!help);
+  $('#mode').textContent = sessionName ? '选项目' : name;
+  $('#mode').title = sessionName ? '返回修改会话名称' : '返回默认输入';
+  q.placeholder = sessionName ? '搜索项目或目录' : mode ? tip : '下一步想做什么？';
   q.title = path(parent) || '';
-  $('#help').textContent = help ? '×' : '/';
+  $('#help').textContent = sessionName ? (projectRoute==='gui'?'GUI':'herdr') : help ? '×' : '/';
+  $('#help').title = sessionName?'切换打开方式 · Tab':'查看指令';
+  $('#help').setAttribute('aria-label',sessionName?'打开方式 · '+$('#help').textContent:'指令帮助');
+  $('#help').classList.toggle('route',!!sessionName);
   $('#sheet').hidden = !menu;
   q.setAttribute('aria-expanded',String(!!menu));
   items = [];
-  if(help) {
+  if(sessionName) {
+    const query=q.value.trim().toLowerCase();
+    items=(projectRows||[]).filter(r=>r.available&&(r.name+' '+r.root).toLowerCase().includes(query))
+       .map(r=>({label:r.name,detail:r.root,project:r}));
+  } else if(help) {
     items = modes.flatMap(([key,label,,detail],i) =>
       key.startsWith(help[1].toLowerCase()) ? [{key:'/'+key,label,detail,i}] : []);
   } else if(menu==='jump') {
@@ -69,6 +79,11 @@ function draw() {
   if(menu) {
     $('#location').textContent = path(parent) || '';
     $('#hint').textContent = help ? '↑ ↓ 选择　↵ 确认　⇧ ↵ 后台添加' : '↑ ↓ 选择　↵ 跳转';
+    if(sessionName){
+      $('#location').textContent=projectError||sessionName;
+      $('#location').title=projectError||sessionName;
+      $('#hint').textContent=creating?'正在创建…':'Tab 切换打开方式　↵ 创建';
+    }else $('#location').title='';
     options.style.maxHeight = 36*maxRows+'px';
     items.forEach((item,i)=>{
       const b = document.createElement('button');
@@ -86,6 +101,7 @@ function draw() {
       const empty = document.createElement('div');
       empty.className = 'empty';
       empty.textContent = help ? '没有这条指令，按 Esc 返回' : '没有匹配的节点';
+      if(sessionName) empty.textContent=projectError||(projectRows===null?'正在读取 Codex 项目…':'没有可用的匹配项目');
       options.append(empty);
     }
   }
@@ -94,12 +110,20 @@ function draw() {
   if(height!==previousHeight) {previousHeight=height;post('resize',{height})}
 }
 function choose(i, value='') {
+  sessionName='';projectError='';projectRows=null;projectRoute='gui';
   mode=i; index=0; q.value=value; saved=''; draw(); q.focus();
 }
 function dismissHelp() {
   q.value=saved; saved=''; index=0; draw(); q.focus();
 }
 function submit(background) {
+  if(creating)return;
+  if(menu==='projects'){
+    const row=items[index]?.project;
+    if(!row)return;
+    creating='quick-'+Date.now();projectError='';q.readOnly=true;draw();
+    post('newProjectSession',{token:creating,parent,name:sessionName,project:row.id,root:row.root,route:projectRoute,background});return
+  }
   if(menu==='help') {
     if(items[index]) choose(items[index].i,saved);
     return;
@@ -111,9 +135,13 @@ function submit(background) {
   }
   const kind=modes[mode][2], text=q.value.trim();
   if(!text && !['chrome','file','bookmark','notion','vscode'].includes(kind)) return;
+  if(kind==='project'){
+    sessionName=text;q.value='';index=0;draw();post('projects');return
+  }
   post('create',{kind,id:parent,text,background});
 }
 function parse() {
+  if(sessionName){index=0;projectError='';draw();return}
   const cmd=q.value.match(/^[/／]([a-z])\s/i);
   if(cmd) {
     const i=modes.findIndex(m=>m[0]===cmd[1].toLowerCase());
@@ -126,35 +154,50 @@ q.oninput=e=>{if(!e.isComposing) parse()};
 q.oncompositionend=parse;
 document.onkeydown=e=>{
   if(e.isComposing || e.keyCode===229) return;
+  if(e.ctrlKey&&e.altKey&&!e.metaKey&&!e.shiftKey&&e.code==='KeyB'){
+    e.preventDefault();if(!e.repeat)post('hide');return
+  }
+  if(creating){if(e.key==='Escape')post('hide');e.preventDefault();return}
   if(e.key==='Escape') {
     e.preventDefault();
-    if(menu==='help') dismissHelp(); else post('hide');
+    if(sessionName) choose(mode,sessionName);else if(menu==='help') dismissHelp(); else post('hide');
   } else if(e.key==='Tab') {
     e.preventDefault();
+    if(sessionName){toggleRoute();return}
     if(menu==='help'&&items.length===1) choose(items[0].i,saved);
     else if(menu) select((index+(e.shiftKey?-1:1)+items.length)%Math.max(1,items.length));
     else choose((mode+(e.shiftKey?-1:1)+modes.length)%modes.length,q.value);
   } else if(e.key==='Enter') {
-    e.preventDefault();submit(e.shiftKey);
+    e.preventDefault();if(!e.repeat)submit(e.shiftKey);
   } else if(menu && ['ArrowUp','ArrowDown'].includes(e.key)) {
     e.preventDefault();select(index+(e.key==='ArrowUp'?-1:1));
   } else if(e.key==='Backspace' && !q.value && mode) {
-    e.preventDefault();choose(0);
+    e.preventDefault();if(sessionName)choose(mode,sessionName);else choose(0);
   }
 };
-$('#mode').onclick=()=>choose(0,q.value);
+function toggleRoute(){if(!creating){projectRoute=projectRoute==='gui'?'herdr':'gui';draw();q.focus()}}
+$('#mode').onclick=()=>{if(!creating)sessionName?choose(mode,sessionName):choose(0,q.value)};
 $('#help').onclick=()=>{
+  if(sessionName){toggleRoute();return}
   if(menu==='help') {dismissHelp();return}
   saved=q.value; q.value='/'; index=0;draw();q.focus();
 };
 window.receive=(event,p)=>{
+  if(event==='projects'&&sessionName){projectRows=p.rows;projectError=p.error||'';index=0;draw();return}
+  if((event==='created'||event==='creationFailed')&&p.token===creating){
+    creating='';q.readOnly=false;
+    if(event==='created')post('hide');else {projectError=p.text;draw()}
+    return
+  }
   if(event==='state') {
     nodes=new Map(p.tree.nodes.map(n=>[n.id,n]));
     recent=p.tree.history.slice(0,p.tree.cursor+1).reverse();
     if(menu==='jump') draw();
   }
   if(event==='open') {
-    parent=p.id;maxRows=p.maxRows;previousHeight=64;choose(0);
+    parent=p.id;maxRows=p.maxRows;previousHeight=64;
+    if(creating){draw();return}
+    choose(0);
   }
 };
 post('ready');

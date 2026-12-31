@@ -64,7 +64,7 @@ extension Branch {
                 reject("选择一个 Codex 会话，或粘贴会话链接或 ID。");return
             }
             let entry=codexEntries.first(where:{$0.id==session})
-            if n.session != session {n.agent="";n.pane="";n.status="";n.path=entry?.cwd ?? ""}
+            if n.session != session {n.codexProject=nil;n.agent="";n.pane="";n.status="";n.path=entry?.cwd ?? ""}
             n.session=session
             n.openWith=value("route")
             fallback=entry?.name ?? "Codex · "+String(session.suffix(8))

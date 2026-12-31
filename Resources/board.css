@@ -172,3 +172,14 @@ body.zen .zoom {right:15px}
 .route-picker span {color:#757575;margin-right:8px}
 .route-picker button {border:1px solid #e7e7e7}
 .route-picker button[aria-pressed=true] {background:#262626;border-color:#262626;color:#fff}
+.codex-modes {display:flex;gap:3px;background:#f2f2f2;border-radius:10px;margin-bottom:12px;padding:3px}
+.codex-modes button {flex:1;font-size:13px;color:#777;padding:7px}
+.codex-modes button[aria-pressed=true] {background:#fff;color:#161616;font-weight:550;box-shadow:0 1px 4px #0001}
+.project-picker .session-option small {direction:rtl;text-align:right;max-width:60%}
+.project-picker .project-name {display:grid;gap:4px;min-width:0;padding:5px 0}
+.project-name strong,.project-name small {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.project-name small {color:#66786f;font-size:11px}
+.project-picker .chosen-session {background:#f4f5f7;color:#202124}
+.project-picker .chosen-session button {color:#565b63}
+.project-picker .route-picker {border-top:1px solid #ededed;padding-top:10px}
+#composer.creating {cursor:progress}

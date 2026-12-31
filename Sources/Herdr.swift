@@ -133,17 +133,20 @@ struct Herdr {
         return try launch(name: name, cwd: cwd, prompt: prompt, focus: focus, args: [], workspace: workspace)
     }
 
-    func resume(name: String, cwd: String, session: String) throws -> String {
+    func resume(name: String, cwd: String, session: String, label: String = "") throws -> String {
         guard UUID(uuidString: session) != nil else { throw HerdrError("invalid_session", "缺少有效的 Codex 会话 ID。") }
-        return try launch(name: name, cwd: cwd, prompt: "", focus: true, args: ["--", "resume", session])
+        return try launch(name: name, cwd: cwd, prompt: "", focus: true, args: ["--", "resume", session], label:label)
     }
 
-    private func launch(name: String, cwd: String, prompt: String, focus: Bool, args: [String], workspace: String = "") throws -> String {
+    private func launch(name: String, cwd: String, prompt: String, focus: Bool, args: [String], workspace: String = "", label: String = "") throws -> String {
         guard name.range(of: #"^[a-z][a-z0-9_-]{0,31}\z"#, options: .regularExpression) != nil else {
             throw HerdrError("invalid_name", "herdr 会话名称需要以小写字母开头，最长 32 个字符。")
         }
         let path = (cwd as NSString).expandingTildeInPath
-        var tabArgs = ["tab", "create", "--label", name, focus ? "--focus" : "--no-focus"]
+        // Keep the ASCII agent handle separate from the user's visible tab title.
+        let title = label.trimmingCharacters(in:.whitespacesAndNewlines)
+        let safe = !title.isEmpty && !title.hasPrefix("-") && title.rangeOfCharacter(from:.controlCharacters) == nil
+        var tabArgs = ["tab", "create", "--label", safe ? title : name, focus ? "--focus" : "--no-focus"]
         if !workspace.isEmpty {
             try validateTarget(workspace)
             tabArgs += ["--workspace",workspace]

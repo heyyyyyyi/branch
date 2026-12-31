@@ -9,6 +9,9 @@ run_test() {
   ".build/test-$name"
 }
 run_test CodexIndex Sources/CodexIndex.swift
+if command -v codex >/dev/null; then
+  run_test CodexServer Sources/{CodexIndex,CodexServer}.swift
+fi
 run_test Tree Sources/{Tree,Destinations}.swift
 run_test Herdr Sources/Herdr.swift
 run_test Binding Sources/{Tree,Herdr,Binding,Destinations}.swift
@@ -16,4 +19,5 @@ run_test Destination Sources/{Tree,Destinations}.swift
 if command -v node >/dev/null; then
   for script in Resources/*.js; do node --check "$script"; done
   node Tests/LayoutTests.js
+  node Tests/CaptureTests.js
 fi

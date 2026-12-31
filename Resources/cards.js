@@ -18,6 +18,7 @@ function parentOptions(menu,selected,exclude){
  if(!menu.value)menu.value='root'
 }
 function composer(parent=active,editing=null,initial='task'){
+ if(draft?.token)return;
  cancelLink();closeSide();
  const panel=$('#composer');
  panel.hidden=false;panel.replaceChildren();
@@ -35,14 +36,33 @@ function composer(parent=active,editing=null,initial='task'){
  const attach=el('div','','attach');
  attach.append(el('span','关联到'),group);
  footer.append(attach,action);
- draft={kind:current,editing:editing||'',title,body,group,target,warning,tab:n?.tab||''};
+ const modes=el('div','','codex-modes');
+ draft={action,kind:current,editing:editing||'',title,body,group,target,warning,tab:n?.tab||''};
  if(!editing)panel.append(choices);
- panel.append(title,target,body,warning,footer);
+ panel.append(modes,title,target,body,warning,footer);
+ function chooseCodexMode(fresh){
+   draft.fresh=fresh;
+   for(const b of modes.children)b.setAttribute('aria-pressed',String(b.dataset.new===String(fresh)));
+   warning.textContent='';target.replaceChildren();
+   action.textContent=fresh?'创建并打开':'添加';
+   title.setAttribute('aria-label',fresh?'新会话名称':'卡片标题');
+   title.placeholder=fresh?'输入新会话名称':'卡片标题（可选）';
+   body.hidden=fresh&&!body.value;
+   draft.value=fresh?projectPicker(target):sessionPicker('codex',null,target);
+   draft.value.focus()
+ }
+ for(const [label,fresh] of [['新建会话',true],['关联已有',false]]){
+   const b=button(label,()=>chooseCodexMode(fresh));b.dataset.new=String(fresh);modes.append(b)
+ }
  function chooseType(kind) {
+   draft.fresh=false;body.hidden=false;action.textContent=editing?'保存':'添加';
+   title.setAttribute('aria-label','卡片标题');
+   modes.hidden=kind!=='codex'||!!editing;
    draft.kind=kind;warning.textContent='';target.replaceChildren();
    if(!editing)draft.tab='';
    for(const b of choices.children)b.setAttribute('aria-pressed',String(b.dataset.kind===kind));
    title.placeholder=['task','note','idea'].includes(kind)?'给这一步起个名字':'卡片标题（可选）';
+   if(!modes.hidden){chooseCodexMode(true);return}
    let value;
    if(['chrome','search','notion'].includes(kind)){
      value=field('input','页面链接',n?.link,kind==='notion'?'粘贴 Notion 页面链接':'粘贴网页地址 https://…');
@@ -64,6 +84,7 @@ function composer(parent=active,editing=null,initial='task'){
    if(!draft)return;
    const {kind,value,tab}=draft;
    warning.textContent='';
+   if(draft.fresh){createNamedSession();return}
    post('card',{kind,editing:draft.editing,parent:group.value,name:title.value,body:body.value,value:value?.value||'',route:draft.route||'',tab})
  }
  for(const [kind,name,symbol] of types){
@@ -73,19 +94,29 @@ function composer(parent=active,editing=null,initial='task'){
  }
  panel.onkeydown=e=>{
    if(e.isComposing||e.keyCode===229||e.key!=='Enter')return;
-   if(e.target.tagName==='INPUT'||e.metaKey){e.preventDefault();save()}
+   if(e.target.tagName==='INPUT'||e.metaKey){e.preventDefault();if(!e.repeat)save()}
  };
  chooseType(current)
 }
-function closeComposer(){draft=null;$('#composer').hidden=true;$('#composer').replaceChildren()}
+function closeComposer(){if(draft?.token)return;draft=null;$('#composer').hidden=true;$('#composer').replaceChildren()}
 function editor(id){
  const n=node(id);if(!n)return;
  if(['notion','chrome','search','vscode','file','shortcut','codex'].includes(n.kind))composer(n.parent,id);
  else detail(id)
 }
 function cardEvent(event,p){
+ if(event==='projects'){
+   if(draft?.fresh)draft.refreshProjects(p);return true
+ }
+ if(event==='created'||event==='creationFailed'){
+   if(p.token!==draft?.token)return true;
+   draft.token='';setCreating(false);
+   if(event==='created'){closeComposer();center(p.id)}
+   else draft.warning.textContent=p.text;
+   return true
+ }
  if(event==='threads'){
-   if(draft?.kind==='codex')draft.refresh(p.entries);
+   if(draft?.kind==='codex'&&!draft.fresh)draft.refresh(p.entries);
    return true
  }
  if(event==='invalid'){if(draft)draft.warning.textContent=p.text;else toast(p.text);return true}

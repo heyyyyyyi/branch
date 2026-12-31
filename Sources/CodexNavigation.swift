@@ -37,7 +37,7 @@ extension Branch {
                     return try h.focusVerified(found.pane,expectedSession:found.session)
                 }
                 // Always resume an explicit ID. No prompt, shell text or '--last'.
-                let pane=try h.resume(name:name,cwd:dir,session:n.session)
+                let pane=try h.resume(name:name,cwd:dir,session:n.session,label:n.title)
                 return try h.focusVerified(pane,expectedSession:n.session,expectedName:name)
             }
             DispatchQueue.main.async {
