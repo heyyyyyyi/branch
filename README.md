@@ -1,98 +1,80 @@
-# Branch
+<h1 align="center">
+  <img src="docs/assets/icon.png" alt="" width="42" height="42" align="absmiddle"> Branch
+</h1>
 
-A local macOS mind map for parallel Codex sessions. Keep your terminal on the upper display, keep the map below, and capture a side quest without leaving the current task.
+<p align="center"><strong>上屏专注，下屏导航。</strong><br>
+把 Codex 会话、代码、网页和笔记放在同一张任务图上。点一下，就回到刚才那一步。</p>
 
-## 运行
+<p align="center">
+  <a href="#快速开始">快速开始</a> ·
+  <a href=".agents/skills/branch-setup/SKILL.md">Codex Skill</a> ·
+  <a href="https://raw.githubusercontent.com/heyyyyyyi/branch/main/docs/assets/branch.mp4">高清演示 ↗</a> ·
+  <a href="docs/guide.md">使用指南</a>
+</p>
 
-需要 Apple Silicon、macOS 14+ 和 Xcode Command Line Tools。脑图、想法、笔记和日志可以离线使用。会话功能面向本地 herdr 0.9.3 与已登录的 Codex CLI。无需安装 JS 包或启动本地服务器。
+[![Branch 双屏交互演示。上屏从 VS Code 新建 Codex 会话，下屏生成卡片。沿分支查看 Notion、MDN、本地预览和 GitHub，再回到同一条 herdr 会话。](docs/assets/branch.gif)](https://raw.githubusercontent.com/heyyyyyyi/branch/main/docs/assets/branch.mp4)
 
-```sh
-bash build.sh
-open dist/Branch.app
+<p align="center"><sub>Orbit · 30 秒双屏交互动画，使用虚构项目和示例数据。<a href="docs/assets/branch.png">查看静态图</a>　·　<a href="docs/guide.md#体验-orbit-示例">在自己的 Mac 上试一遍</a></sub></p>
+
+## 从一个任务出发
+
+假设你在给搜索框加键盘导航。一个 Agent 正在跑回归，你要查键盘事件、看浏览器里的效果，还得回到刚才的代码。
+
+| 你想做的事 | 在 Branch 里 |
+| --- | --- |
+| 开一条支线 | 在编辑器按 <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>B</kbd>，输入 `/p 键盘导航`。选项目，按 Tab 选 Codex GUI 或 herdr。 |
+| 先记下来，稍后处理 | 选好项目后按 <kbd>⇧</kbd> <kbd>↵</kbd>。新会话和卡片留在当前任务下，焦点留给编辑器。 |
+| 对照资料和结果 | 把 Notion 清单、MDN 文档和本地 HTML 挂在对应步骤下。点卡片打开目标，按 <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>←</kbd> 返回。 |
+| 切回另一条任务 | 在 herdr 里新开的 Agent 会自动上图。点会话卡片切回面板，或用 `/j` 直接搜名字。 |
+| 收工，留好明天的起点 | 打开「今日日志」，把当天新增、完成的节点和最后停留的位置导出为 Markdown。 |
+
+## 快速开始
+
+**Apple Silicon · macOS 14+ · Xcode Command Line Tools**。基础画布可离线使用。按项目新建会话需要本机 Codex CLI，使用终端联动时再启动 herdr。
+
+### 交给 Codex
+
+把下面这段复制给本机 Codex，即可用仓库自带的 [branch-setup](.agents/skills/branch-setup/SKILL.md) 完成初次设置。
+
+```text
+请在我的 Mac 上检查并启动 Branch。仓库是 https://github.com/heyyyyyyi/branch.git
+复用已有的 Branch 目录，或克隆到新目录。按仓库 .agents/skills/branch-setup/SKILL.md
+构建并打开应用，生成 Orbit 示例画布。保留现有画布，不创建真实会话。
 ```
 
-应用使用本地临时签名，没有公证。重新构建之前先退出旧版。脚本在当前目录下创建 .build 和 dist。
+<details>
+<summary>把 branch-setup 安装到 Codex，供其他项目复用</summary>
 
-1. 先在上屏的 iTerm2 或 Terminal 中运行 herdr。使用其他终端时，到 Branch 设置中选择。建议将 herdr 放在该应用前台窗口，Branch 只激活应用，无法定位同一应用里任意标签或窗口。
-2. 在 herdr 里开 Agent 会话。Branch 会在后台轮询当前服务的 Agent 列表，自动按工作区添加卡片。无需从 Branch 启动。右键编辑标题或备注，后续同步保留手动编辑。空白 shell 及其他独立运行的 herdr 服务不在本次同步范围内。
-3. 在任意位置按 ⌃⌥ B。输入 `/s ` 和任务，回车启动，⇧ 回车在后台启动。需要确认目录信任或授权时请到原会话中操作，Branch 不会批准或自动重复发送。若提示未就绪，请核对原终端，再手动提交保存在节点中的任务。
-4. 在地图上点击会话，Branch 会先向 herdr 核对面板，再激活终端。看到「已切到终端」说明目标面板和前台应用都已确认。点击工作区文件夹返回该组最近访问的可用会话，点右边的 VS Code 图标打开目录。右键打开详情、移动节点或归档整条分支。⌥ 单击只选中。归档不会停止已有任务或删除记录，设置里可恢复。
+在 Codex 里发送以下指令。
 
-默认使用 herdr 的本地默认服务。命名服务可从终端以 `BRANCH_HERDR_SESSION=NAME dist/Branch.app/Contents/MacOS/Branch` 启动。请勿交替使用多个服务绑定同一份脑图。Branch 约每三秒检查一次，断线后自动重试。仅有 Codex UUID 的离线节点支持恢复。使用 `/s` 启动的会话继承工作目录，不会自动复制父对话或新建 Git worktree。并行改代码请分别选择不同的工作目录。
-
-## 按项目新建 Codex 会话
-
-- **画布**　点「＋ 添加卡片 → Codex → 新建会话」。搜索并选中项目，输入会话名称，选择 Codex GUI 或 herdr，点「创建并打开」。如果一个项目包含多个工作目录，每个目录各占一行。要挂在某张卡片下，可以从它的「＋」进入。
-- **快捷输入**　按 ⌃⌥ B，输入 `/p 回归检查`，回车选择项目。直接输入项目名或目录过滤，↑ ↓ 选中，Tab 切换 GUI 和 herdr。回车创建并打开，⇧ 回车只创建会话和卡片，Esc 返回修改名称。
-- 会话名会写入 Codex，画布同时生成一张同名卡片。新会话是空的，名称不会作为任务发送。以后编辑卡片标题只改画布。需要直接提交任务时用 `/s`。
-
-需要支持项目列表与会话命名的本机 Codex CLI（已测试 0.180.0）。项目列表来自本机 Codex app-server 的实验性项目接口。如果列表为空，请先在 Codex 中添加本地项目。只使用 GUI 时无需启动 herdr。
-
-## 添加卡片
-
-点击画布底部「＋ 添加卡片」或按 A。也可以把鼠标移到任一张卡上点「＋」，将新卡挂在它下面。关联已有目标时，保存后留在画布，点击卡片时打开目标。
-
-| 类型 | 关联目标 |
-| --- | --- |
-| 步骤 | 标题与备注 |
-| herdr | 搜索当前服务的会话，能选中已从画布删除但仍在线的会话 |
-| Codex | 在项目中新建命名会话，或切到「关联已有」按项目、标题、ID 搜索，也可粘贴会话链接和 UUID。每张卡独立选择 Codex GUI 或 herdr |
-| Chrome | 粘贴网址，或选择当前标签页 |
-| Notion | 指定页面链接 |
-| VS Code | 选择文件夹或文件 |
-| 本地文件 | 在 Chrome 查看 HTML、PDF、图片等文件 |
-
-在 Codex 卡片右侧点另一应用的图标，可临时换一种方式打开，右键可改默认方式。GUI 路径将会话链接交给注册的 Codex 桌面应用。herdr 路径优先定位已知的相同会话，否则通过 `codex resume <UUID>` 恢复，不发送任务。桌面端和 CLI 需要能访问同一份本地会话。仅有面板名、没有公开 UUID 的 herdr 会话无法自动映射到 GUI。不同客户端同时编辑同一会话前，请检查另一个客户端的执行状态。
-
-## 整理画布
-
-- 拖卡片到空白处可移动整条可见分支，位置会保存。拖到另一张卡上可以更换上级。右下「整理」重置手动位置，「适应」只调整视野。
-- 点链条图标，再点另一张卡，添加不改变上下级的虚线关联。重复操作解除，Esc 取消。
-- 垃圾桶只移除当前卡片，子卡片保留，终端任务继续运行。点击「撤销」或在设置中恢复。归档分支会连同子卡片一起隐藏。
-- 在设置中可以导入另一份 Branch JSON 的副本。当前画布和源文件保留，重启后沿用上次选中的画布。
-
-例如，在终端任务中需要查看 HTML 时，按 ⌃⌥ B，用 `/f ` 选择文件。之后点文件节点用 Chrome 查看，点父会话回到终端。已在 Chrome 打开的页面可以用 `/c ` 收藏。Notion 页面优先使用桌面应用，找不到应用时通过默认浏览器打开。Branch 不会自动读取浏览记录或写入 Notion。
-
-## 键盘
-
-| 操作 | 快捷键 |
-| --- | --- |
-| 打开或收起输入框 | ⌃⌥ B |
-| 后退、前进、返回父节点 | ⌃⌥ ←、⌃⌥ →、⌃⌥ ↑ |
-| 在脑图中切换 Zen | Z |
-| 查找节点或内容 | ⌘ F |
-| 在 Branch 中唤起输入框、显示画布 | ⌘ K、⌘ 1 |
-| 切换输入类型、取消 | Tab、Esc |
-
-斜杠指令后加空格。默认只有一行。输入 / 展开帮助，按方向键和回车选择，Esc 收起帮助。点击脑图右上角的小鱼人也能打开输入框。Enter 默认选中新节点，Shift + Enter 只添加，搜索链接会留待点击再打开。Chrome 收藏和书签始终在后台保存。
-
-| 指令 | 行为 |
-| --- | --- |
-| /t | 新建步骤 |
-| /p | 命名后选择项目，创建空白 Codex 会话 |
-| /s | 在 herdr 中启动 Codex 并发送任务 |
-| /r | 新建调研会话，只读要求写入提示词，实际权限由 Codex 配置决定 |
-| /i、/n | 想法、笔记 |
-| /g | 搜索关键词或打开 HTTP(S) 网址 |
-| /v | 关联并打开 VS Code 项目目录，没有继承的目录时选取文件夹 |
-| /o | 关联 Notion 页面，粘贴链接后可加空格和标题。留空仅关联应用 |
-| /c | 收藏 Chrome 前台标签页，可选填名称 |
-| /f | 挂接本地 HTML、PDF、文本或图片 |
-| /b | 保存上级或当前会话最近 120 行输出，最多 32000 个字符，点开后可检索 |
-| /j | 按最近访问顺序列出节点，输入标题、正文或应用名筛选，方向键选择，回车跳转 |
-
-拖动空白处或使用触控板平移，⌘ 滚动缩放。当前版本支持会话定位和手动快照，无法让原终端滚动到任意历史命令。Chrome 使用 macOS 自动化，首次使用收藏可能需要在系统设置中授权。返回收藏时先核对标签 ID 和网址，不匹配则重新打开。未接入 Orca、Chrome 标签组或 Notion API。
-
-## 本地数据
-
-「新建会话」通过本机 Codex CLI 读取项目和目录，提交时创建并命名会话。「关联已有」只读查询 `CODEX_HOME`（默认 `~/.codex`）下的会话索引，使用名称、项目路径和 ID，不打开聊天正文。选择器依赖本机索引的格式。导入画布副本保存在 `~/Library/Application Support/Branch/Boards/`。原画布以 JSON 原子写入 `~/Library/Application Support/Branch/tree.json`，包括网址、工作目录、会话标识、提示和手动快照。数据未加密，请勿在快照中保存密钥。退出应用再备份或迁移。今日日志收集当天新建和标记完成的可见节点，排除归档与快照正文，可能含标题和链接。可编辑、复制到 Notion 或导出 Markdown。应用不托管远程服务。搜索会把关键词发往 Google，启动会话会交给本机配置的 Codex。
-
-## 检查
-
-```sh
-bash test.sh
-bash build.sh
-codesign --verify --strict dist/Branch.app
+```text
+$skill-installer https://github.com/heyyyyyyi/branch/tree/main/.agents/skills/branch-setup
 ```
 
-测试包含树结构、历史导航、归档与恢复、保存与读取、herdr 协议模拟、会话同步、Codex 索引、链接解析和子进程超时。若有 Node.js 还会检查前端脚本语法、画布布局和快捷输入。安装 Codex CLI 后还会在临时的 `CODEX_HOME` 中创建多目录项目，验证空白会话的命名、保存与恢复。测试不会提交模型任务或读写现有工作会话。
+安装后，在新对话中输入 `$branch-setup 检查我的 Mac 并打开 Branch`。只想诊断环境时，输入 `$branch-setup 只检查环境`。
+
+</details>
+
+### 或者自己运行
+
+```sh
+git clone --depth 1 https://github.com/heyyyyyyi/branch.git
+cd branch
+bash .agents/skills/branch-setup/scripts/setup.sh --start
+```
+
+首次启动会从源码构建，在本地签名并校验 `dist/Branch.app`。应用未经公证。已有构建会直接复用，更新方式见[使用指南](docs/guide.md#从源码运行)。
+
+### 试试片中的行星搜索
+
+```sh
+bash .agents/skills/branch-setup/scripts/setup.sh --demo
+```
+
+在 **设置 → 导入画布副本** 里选择 `dist/Orbit.json`，点「本地预览」，用上下键选一颗行星，回车打开。再点「搜索面板」看源码。示例使用本地 HTML 和公开站点，你可以把它们换成自己的项目和链接。
+
+---
+
+**数据留在哪里？** 画布以本地 JSON 保存，未经加密。Branch 不托管同步服务。打开外部网页或向 Codex 提交任务时，由相应服务处理请求。`/p` 创建空白会话，`/s` 会发送任务。
+
+[全部快捷键](docs/guide.md#键盘)　·　[连接 herdr](docs/guide.md#连接-herdr)　·　[数据与备份](docs/guide.md#本地数据)　·　[常见问题](docs/guide.md#常见问题)　·　[反馈问题](https://github.com/heyyyyyyi/branch/issues)

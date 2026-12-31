@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Orbit · 行星图鉴</title>
+<style>
+*{box-sizing:border-box}
+:root{font:17px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#e6edf6;background:#0a1420;color-scheme:dark;--green:#61f1ce;--muted:#9babbf}
+body{margin:0;min-height:100svh;display:grid;place-content:center;padding:4vw}
+main{width:min(1100px,91vw);display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:5vw}
+h1{display:flex;align-items:baseline;gap:18px;font-size:42px;letter-spacing:-1px;margin:0 0 30px}
+h1 small{font-size:18px;color:var(--green);font-weight:500;letter-spacing:1px}
+form{display:flex;align-items:center;background:#15242e;border:1px solid #446868;border-radius:13px;padding:0 19px;gap:14px}
+form:focus-within{border-color:var(--green)}
+input{font:inherit;min-width:0;flex:1;height:56px;outline:none;background:none;border:0;color:inherit}
+svg{color:var(--green)}
+.hint,small{font-size:14px;color:var(--muted)}
+#results{margin-top:12px;display:grid;gap:6px;min-height:113px;align-content:start;max-height:290px;overflow:auto}
+[role=option]{display:flex;align-items:center;gap:15px;border-radius:9px;position:relative;padding:14px 20px;background:#121c29;cursor:pointer}
+[role=option]:before{content:'';width:16px;height:16px;border-radius:50%;background:var(--planet)}
+[role=option][aria-selected=true]{background:#203c41;box-shadow:inset 3px 0 var(--green)}
+[role=option][aria-selected=true]:after{content:'↵';margin-left:auto;color:var(--green)}
+[role=option]:hover{background:#1b333b}
+canvas{width:100%;aspect-ratio:1.4}
+#detail{color:var(--green);min-height:2.8em;line-height:1.6;margin-top:20px}
+@media(max-width:760px){main{grid-template-columns:1fr}canvas{width:min(65vw,300px);grid-row:1;justify-self:center}h1{font-size:32px;margin:0 0 14px}.hint{display:none}}
+</style>
+</head>
+<body>
+<main>
+<section>
+<h1>Orbit <small>行星图鉴</small></h1>
+<form>
+<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M12 12L19 19"/></svg>
+<input type="text" value="行星" placeholder="搜索天体" aria-label="搜索天体" role="combobox" aria-controls="results" aria-expanded="true" aria-autocomplete="list" autocomplete="off" autofocus>
+<span class="hint">↑ ↓ 选择　 ↵ 打开</span>
+</form>
+<div id="results" role="listbox" aria-label="搜索结果"></div>
+<div id="detail" role="status"></div>
+</section>
+<canvas width="1120" height="800" aria-hidden="true"></canvas>
+</main>
+<script>
+const planets=[
+ ['火星','Mars','#f2a97b','在红色地表寻找水流的痕迹。'],
+ ['海王星','Neptune','#7cb0ef','在遥远的蓝色世界追踪风暴。'],
+ ['土星','Saturn','#e4cf9c','从侧面观察光环投下的阴影。'],
+ ['地球','Earth','#65dec3','从轨道上辨认海岸线和云层。']
+];
+const input=document.querySelector('input'),list=document.querySelector('#results'),detail=document.querySelector('#detail');
+let rows=[],index=0;
+function choose(i){
+ if(!rows.length)return;
+ index=(i+rows.length)%rows.length;
+ Array.from(list.children).forEach((el,j)=>el.setAttribute('aria-selected',String(j===index)));
+ input.setAttribute('aria-activedescendant','option-'+index);
+ list.children[index].scrollIntoView({block:'nearest'});
+}
+function openResult(i){
+ if(!rows[i])return;
+ choose(i);
+ detail.textContent=rows[i][0]+' · '+rows[i][3];
+ input.focus()
+}
+function search(){
+ const q=input.value.toLowerCase().trim();
+ rows=planets.filter(([cn,en])=>('行星 '+cn+' '+en.toLowerCase()).includes(q));
+ list.replaceChildren();detail.textContent='';input.removeAttribute('aria-activedescendant');
+ input.setAttribute('aria-expanded',String(!!rows.length));
+ rows.forEach(([cn,en,paint],i)=>{
+   const r=document.createElement('div');r.id='option-'+i;r.setAttribute('role','option');
+   r.style.setProperty('--planet',paint);r.textContent=cn+'　'+en;
+   r.onclick=()=>openResult(i);list.append(r);
+ });
+ if(!rows.length)detail.textContent='没有匹配结果，试试 Mars 或海王星。';
+ choose(0)
+}
+input.oninput=search;
+input.onkeydown=e=>{
+ if(e.isComposing||e.keyCode===229)return;
+ if(['ArrowUp','ArrowDown'].includes(e.key)){
+   e.preventDefault();if(!rows.length)return;detail.textContent='';choose(index+(e.key==='ArrowDown'?1:-1))
+ }
+ if(e.key==='Escape'){input.value='';search()}
+};
+document.querySelector('form').onsubmit=e=>{e.preventDefault();openResult(index)};
+search();
+const ctx=document.querySelector('canvas').getContext('2d');
+ctx.translate(560,400);ctx.scale(2,2);ctx.rotate(-.36);
+function dot(x,y,r,color){ctx.beginPath();ctx.fillStyle=color;ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
+function ring(x,y,end,color){ctx.beginPath();ctx.ellipse(0,0,x,y,0,0,end);ctx.strokeStyle=color;ctx.stroke()}
+ring(246,95,Math.PI*2,'#354854');ring(210,63,Math.PI*2,'#354854');
+dot(0,0,128,'#0d1f29');
+for(let j=-22;j<=22;j++){
+ const a=j*Math.PI/46,h=128*Math.sin(a),w=128*Math.cos(a);
+ for(let k=0;k<82;k++){
+  const b=k*Math.PI/81;
+  const s=.38+.35*Math.sin(2*b+a*4)+.18*Math.cos(5*b-a*5)+.19*Math.cos(a*10);
+  const colors=['#14323b','#1d4b52','#24716c','#35a692','#66e5c3','#c8ffde'];
+  dot(Math.cos(b)*w,h+Math.sin(b)*Math.cos(a)*19,.82+Math.max(0,s),colors[Math.max(0,Math.min(5,Math.floor(s*5.5)))])
+ }
+}
+ring(128,128,Math.PI*2,'#57b9ac');ring(210,63,Math.PI,'#57b9ac');dot(182,32,5,'#e2fff2');dot(-176,34,4,'#61f1ce');
+</script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Branch Setup"
+  short_description: "Build and launch the Branch canvas for Codex on macOS."
+  default_prompt: "Use $branch-setup to check my Mac, open Branch, and show me the first session workflow."
