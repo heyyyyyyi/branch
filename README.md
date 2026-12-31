@@ -2,6 +2,17 @@
   <img src="docs/assets/icon.png" alt="" width="42" height="42" align="absmiddle"> Branch
 </h1>
 
+<p align="center">
+  <a href=".agents/skills/branch-setup/SKILL.md"><strong>Codex Skill · branch-setup ↗</strong></a><br>
+  复制下面这行到 Codex，安装 Branch 启动助手。
+</p>
+
+```text
+$skill-installer https://github.com/heyyyyyyi/branch/tree/main/.agents/skills/branch-setup
+```
+
+<p align="center">安装后，在新对话里输入 <code>$branch-setup 检查我的 Mac 并打开 Branch</code></p>
+
 <p align="center"><strong>工作有分支，思路不断。</strong><br>
 把会话、代码、网页和笔记连成一张工作树。点一下卡片，回到刚才那一步。</p>
 
@@ -38,7 +49,7 @@
 | 切回另一条任务 | 在 herdr 里新开的 Agent 会自动上图。点会话卡片切回面板，或用 `/j` 直接搜名字。 |
 | 收工，留好明天的起点 | 打开「今日日志」，把当天新增、完成的节点和最后停留的位置导出为 Markdown。 |
 
-[使用 Codex Skill 安装](.agents/skills/branch-setup/SKILL.md)　·　[导入 Orbit 示例](docs/guide.md#体验-orbit-示例)
+[导入 Orbit 示例](docs/guide.md#体验-orbit-示例)
 
 </details>
 
@@ -74,26 +85,13 @@
 
 ### 交给 Codex
 
-把下面这段复制给本机 Codex，即可用仓库自带的 [branch-setup](.agents/skills/branch-setup/SKILL.md) 完成初次设置。
+已安装 [branch-setup](.agents/skills/branch-setup/SKILL.md) 时，输入 `$branch-setup 只检查环境` 可单独诊断。也可以直接把下面这段发给本机 Codex，用仓库自带的 Skill 启动应用并生成示例画布。
 
 ```text
 请在我的 Mac 上检查并启动 Branch。仓库是 https://github.com/heyyyyyyi/branch.git
 复用已有的 Branch 目录，或克隆到新目录。按仓库 .agents/skills/branch-setup/SKILL.md
 构建并打开应用，生成 Orbit 示例画布。保留现有画布，不创建真实会话。
 ```
-
-<details>
-<summary>把 branch-setup 安装到 Codex，供其他项目复用</summary>
-
-在 Codex 里发送以下指令。
-
-```text
-$skill-installer https://github.com/heyyyyyyi/branch/tree/main/.agents/skills/branch-setup
-```
-
-安装后，在新对话中输入 `$branch-setup 检查我的 Mac 并打开 Branch`。只想诊断环境时，输入 `$branch-setup 只检查环境`。
-
-</details>
 
 ### 或者自己运行
 
