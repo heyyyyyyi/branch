@@ -19,6 +19,8 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
     let keys = Hotkeys()
     var connection = "未连接"
     var busy = false
+    var checkingActivity = false
+    var codexActivity = [String:String]()
     var lastPane = ""
     let focusQueue = DispatchQueue(label:"branch.focus",qos:.userInitiated)
     var pending: String?
@@ -42,6 +44,7 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         let f = screen.visibleFrame.insetBy(dx:14,dy:14)
         board = NSWindow(contentRect:f,styleMask:[.titled,.resizable,.closable,.miniaturizable,.fullSizeContentView],backing:.buffered,defer:false)
         board.title = "Branch"
+        board.acceptsMouseMovedEvents = true
         board.titleVisibility = .hidden
         board.titlebarAppearsTransparent = true
         board.minSize = NSSize(width:780,height:480)
@@ -135,7 +138,9 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         }
         json["nodes"] = rows
         let payload:[String:Any] = ["tree":json,"boards":files.map{["key":$0.lastPathComponent,"name":boardName($0)]},"board":file.lastPathComponent,"connected":connection,"path":path,"conflicts":unavailable,"agents":live.map{["pane":$0.pane,"name":$0.title,"status":$0.status,"group":labels[$0.workspace] ?? $0.workspace]}]
-        send(map,"state",payload.merging(["icons":icons]) {x,_ in x})
+        let activity = tree.activity(live: live, codex: codexActivity, starting: starting,
+                                     connected: connection == "已连接")
+        send(map,"state",payload.merging(["icons":icons, "activity":activity]) {x,_ in x})
         send(input,"state",payload)
     }
     func message(_ s:String) {send(map,"toast",["text":s]);tray.button?.toolTip = s}
@@ -180,6 +185,7 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         }
     }
     func poll() {
+        pollCodex()
         guard !busy else {return}
         busy = true
         let ticket = navigation, snapshotFile = file
@@ -210,6 +216,7 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
             } catch {
                 DispatchQueue.main.async {
                     self.busy = false
+                    guard self.file == snapshotFile else {return}
                     if self.connection != "未连接" {
                         self.live = []; self.connection = "未连接"
                         self.emit(false); self.message("herdr 已断开，正在自动重连")

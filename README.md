@@ -26,6 +26,7 @@
 | 开一条支线 | 在编辑器按 <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>B</kbd>，输入 `/p 键盘导航`。选项目，按 Tab 选 Codex GUI 或 herdr。 |
 | 先记下来，稍后处理 | 选好项目后按 <kbd>⇧</kbd> <kbd>↵</kbd>。新会话和卡片留在当前任务下，焦点留给编辑器。 |
 | 对照资料和结果 | 把 Notion 清单、MDN 文档和本地 HTML 挂在对应步骤下。点卡片打开目标，按 <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>←</kbd> 返回。 |
+| 看谁在等你 | 右上角「会话」汇总当前画布的 Codex 和 herdr 状态。悬停预览路径，点名称定位，点 ↗ 打开会话。 |
 | 切回另一条任务 | 在 herdr 里新开的 Agent 会自动上图。点会话卡片切回面板，或用 `/j` 直接搜名字。 |
 | 收工，留好明天的起点 | 打开「今日日志」，把当天新增、完成的节点和最后停留的位置导出为 Markdown。 |
 
@@ -112,4 +113,4 @@ bash .agents/skills/branch-setup/scripts/setup.sh --demo
 
 **数据留在哪里？** 画布以本地 JSON 保存，未经加密。Branch 不托管同步服务。打开外部网页或向 Codex 提交任务时，由相应服务处理请求。`/p` 创建空白会话，`/s` 会发送任务。
 
-[全部快捷键](docs/guide.md#键盘)　·　[连接 herdr](docs/guide.md#连接-herdr)　·　[数据与备份](docs/guide.md#本地数据)　·　[常见问题](docs/guide.md#常见问题)　·　[反馈问题](https://github.com/heyyyyyyi/branch/issues)
+[全部快捷键](docs/guide.md#键盘)　·　[会话状态](docs/guide.md#会话状态)　·　[连接 herdr](docs/guide.md#连接-herdr)　·　[数据与备份](docs/guide.md#本地数据)　·　[常见问题](docs/guide.md#常见问题)　·　[反馈问题](https://github.com/heyyyyyyi/branch/issues)

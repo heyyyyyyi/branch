@@ -3,7 +3,6 @@ const $=s=>document.querySelector(s),main=$('main'),aside=$('aside');
 const post=(action,args={})=>window.webkit.messageHandlers.branch.postMessage({action,...args});
 
 const kinds={codex:['Codex 会话','C'],shortcut:['终端入口','>_'],root:['工作台','⌘'],task:['步骤','◇'],session:['终端会话','>_'],note:['笔记','≡'],idea:['想法','✧'],bookmark:['终端快照','☆'],file:['本地文件','▧'],chrome:['网页','◎'],search:['搜索','⌕'],vscode:['代码目录','〈〉'],notion:['Notion','N']};
-const states={starting:'启动中',working:'进行中',done:'待查看',idle:'空闲',blocked:'等你确认',offline:'离线',error:'启动异常',unknown:'状态未知'};
 let followFit=true,tree,ctx,active,layout=[],scale=1,x=0,y=0,drag=null,timer,side='',shape='',showExamples=false;
 const node=id=>tree.nodes.find(n=>n.id===id);
 function chain(id){const a=[];while(node(id)&&!a.includes(node(id))){a.unshift(node(id));id=node(id).parent}return a}
@@ -34,9 +33,10 @@ function fit(){
  const minX=Math.min(...layout.map(p=>p.x)),minY=Math.min(...layout.map(p=>p.y));
  const w=Math.max(...layout.map(p=>p.x+p.w))-minX,h=Math.max(...layout.map(p=>p.y))+68-minY;
  const top=main.offsetTop?50:82,bottom=94;
- const target=Math.min(1.12,(main.clientWidth-100)/w,(main.clientHeight-top-bottom)/h);
+ const width=main.clientWidth-(side==='connect'?aside.offsetWidth+22:0);
+ const target=Math.min(1.12,(width-100)/w,(main.clientHeight-top-bottom)/h);
  scale=Math.max(.18,target);
- x=(main.clientWidth-w*scale)/2-minX*scale;
+ x=(width-w*scale)/2-minX*scale;
  y=top+(main.clientHeight-top-bottom-h*scale)/2-minY*scale;
  transform();if(target<.18)center(active)
 }
@@ -54,14 +54,14 @@ function subtext(n,total){
  if(n.kind==='root')return '适应画布';
  if(n.kind==='task'&&n.workspace){
    const sessions=tree.nodes.filter(s=>s.kind==='session'&&visible(s)&&chain(s.id).includes(n));
-   const live=sessions.filter(s=>!['offline','error','starting'].includes(s.status));
+   const live=ctx.connected==='已连接'?sessions.filter(s=>!['offline','error','starting'].includes(s.status)):[];
    if(!live.length)return sessions.length?'会话离线 · 查看详情':'查看项目';
    return live.length+' 个会话 · 返回终端'
  }
  if(n.kind==='task')return total?total+' 个分支':'查看步骤';
- if(n.kind==='session')return 'Terminal';
+ if(n.kind==='session')return 'herdr';
  if(n.kind==='shortcut')return 'herdr · '+(node(n.targetID)?.title||'重新选择会话');
- if(n.kind==='codex')return n.status==='starting'?'正在恢复会话':[n.openWith==='herdr'?'Codex · herdr':'Codex · GUI',n.codexProject].filter(Boolean).join(' · ');
+ if(n.kind==='codex')return !n.session?'Codex · 待关联':[n.openWith==='herdr'?'Codex · herdr':'Codex · GUI',n.codexProject].filter(Boolean).join(' · ');
  if(n.kind==='notion'||n.destination==='notion')return n.link?'Notion · 页面':'Notion';
  if(n.kind==='vscode')return 'VS Code · 项目';
  if(n.kind==='file')return 'Chrome · 本地文件';
@@ -71,8 +71,6 @@ function subtext(n,total){
 function draw(reset,follow){
  layout=arrange(tree.nodes);
  $('#trail').textContent=chain(active).map(n=>n.title).join('   /   ');
- const sessions=tree.nodes.filter(n=>n.kind==='session'&&visible(n));
- $('#summary').replaceChildren(...[sessions.length+' 个会话',sessions.filter(n=>n.status==='working').length+' 进行中',sessions.filter(n=>['blocked','done'].includes(n.status)).length+' 待处理'].map(s=>el('span',s)));
  $('#leaves').replaceChildren();$('#edges').replaceChildren();
  const empty=tree.nodes.filter(visible).length===1;
  $('#first').hidden=!empty;$('#world').hidden=empty;
@@ -83,7 +81,7 @@ function draw(reset,follow){
    const [,symbol]=kinds[n.kind]||kinds.task;
    const destination=n.destination||n.kind;
    const b=el('div','','node '+destination+(active===n.id?' selected':'')+(route.includes(n)?' route':''));
-   b.dataset.id=n.id;p.element=b;
+   b.dataset.id=n.id;p.element=b;watchCard(b,n.id);
    if(linkFrom===n.id)b.classList.add('link-source');
    Object.assign(b.style,{left:X+'px',top:Y+'px',width:w+'px'});
    const action=subtext(n,total);
@@ -93,9 +91,8 @@ function draw(reset,follow){
    body.title=n.title+'\n'+action+' · 拖动移动 · 右键编辑';
    const text=el('span','','content'),meta=el('span','','meta');
    meta.append(el('span',action,'type'));
-   if(n.kind==='session'||n.finished){
-     const status=el('span',n.finished?'已完成':states[n.status]||'','status '+n.status);meta.append(status)
-   }
+   if(ctx.activity?.[n.id])meta.append(statusBadge(ctx.activity[n.id]));
+   else if(n.finished)meta.append(el('span','已完成','status completed'));
    text.append(el('strong',n.title),meta);
    if(n.kind==='root'){
      const img=el('img','','mascot');img.src='fish.svg';img.alt='';body.append(img)
@@ -123,9 +120,11 @@ function draw(reset,follow){
    $('#leaves').append(b)
  }
  if(reset)fit();else if(follow)center(active)
+ if(peekID)previewCard(peekID)
 }
-function closeSide(){aside.hidden=true;side=''}
+function closeSide(){const monitor=side==='connect';aside.hidden=true;side='';if(monitor)leaveActivity()}
 function openSide(name,title){
+ if(side==='connect')closeSide();
  cancelLink();closeComposer();side=name;aside.hidden=false;aside.replaceChildren(button('×',closeSide,'close'),el('h2',title))
 }
 function row(...items){const r=el('div','','row');r.append(...items);aside.append(r)}
@@ -177,15 +176,6 @@ function settings(){
  if(!items.length)aside.append(el('p','暂无已删除的卡片'));
  for(const n of items)aside.append(button(n.title,()=>{post('restore',{id:n.id});closeSide()},'item'));
 }
-function sessionList(){
- openSide('connect','herdr 自动同步');
- aside.append(el('p',ctx.connected==='已连接'?'每 3 秒同步一次。点击会话可在画布上定位。':'等待 herdr 启动，连接后自动同步。'));
- for(const n of tree.nodes.filter(n=>n.kind==='session'&&visible(n))){
-   const b=button(n.title,()=>{post('select',{id:n.id});closeSide();center(n.id)},'item');
-   b.append(el('small',n.pane+' · '+(states[n.status]||n.status)));aside.append(b)
- }
- row(button('立即刷新',()=>post('connect')))
-}
 function jump(){
  openSide('jump','查找节点');
  const input=el('input'),list=el('div');aside.append(input,list);input.placeholder='输入名称、笔记或命令';
@@ -220,18 +210,30 @@ window.receive=(event,p)=>{
  }
  if(event!=='state')return;
  const previousAgents=JSON.stringify(ctx?.agents);
- const previousConnection=ctx?.connected;
+ const previousActivity=ctx?.activity;
  const prev=active,first=!tree,iconsChanged=ctx?.tree.terminal!==p.tree.terminal;ctx=p;tree=p.tree;active=tree.history[tree.cursor];
 
- const next=JSON.stringify(tree.nodes.map(n=>[n.id,n.parent,n.collapsed,n.archived,n.title,n.status,n.finished,n.path,n.destination,n.posX,n.posY,n.links,n.link,n.targetID,n.openWith,n.session]));
+ const next=JSON.stringify([ctx.connected,tree.nodes.map(n=>[n.id,n.parent,n.collapsed,n.archived,n.title,n.kind,n.finished,n.path,n.destination,n.posX,n.posY,n.links,n.link,n.targetID,n.openWith,n.session,n.codexProject,n.workspace])]);
  const reset=first||(!drag&&followFit&&layout.length!==arrange(tree.nodes).length);
- $('#connect').textContent='●  '+(p.connected==='已连接'?'herdr':'连接 herdr');$('#connect').className=p.connected==='已连接'?'on':'';
  if(next!==shape||active!==prev||iconsChanged)draw(reset,active!==prev);
+ else if(JSON.stringify(previousActivity)!==JSON.stringify(p.activity)){
+   // A status change should not interrupt hovering or a pointer interaction.
+   for(const item of layout){
+     const current=node(item.n.id), meta=item.element.querySelector('.meta');
+     const old=meta.querySelector('.status'), signal=p.activity?.[current.id];
+     if(signal){
+       const badge=statusBadge(signal);
+       if(old)old.replaceWith(badge);else meta.append(badge)
+     }else if(!current.finished)old?.remove();
+     if(current.workspace&&current.kind==='task')meta.querySelector('.type').textContent=subtext(current,item.total)
+   }
+ }
+ updateActivity();
  if(draft?.kind==='shortcut'&&(previousAgents!==JSON.stringify(p.agents)||next!==shape))draft.refresh()
  if(first&&p.conflicts.length)toast('快捷键已被占用：'+p.conflicts.join('、')+'，也可用菜单栏快捷输入');
- shape=next;if(side==='connect'&&(previousConnection!==p.connected||previousAgents!==JSON.stringify(p.agents)))sessionList()
+ shape=next;
 };
-$('#connect').onclick=()=>{sessionList();post('connect')};
+$('#connect').onclick=sessionList;
 $('#settings').onclick=settings;$('#day').onclick=()=>post('journal');$('#create').onclick=()=>post('capture');$('#jump').onclick=jump;
 $('#fish').onclick=()=>post('capture');
 initCanvas();

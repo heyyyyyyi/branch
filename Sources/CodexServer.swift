@@ -54,7 +54,7 @@ final class CodexServer {
         process.terminationHandler={ [stopped] _ in stopped.signal() }
         _ = fcntl(input.fileHandleForWriting.fileDescriptor,F_SETNOSIGPIPE,1)
         try process.run()
-        _ = try request("initialize",["clientInfo":["name":"branch","title":"Branch","version":"0.5.0"],
+        _ = try request("initialize",["clientInfo":["name":"branch","title":"Branch","version":"0.6.0"],
                                       "capabilities":["experimentalApi":true]])
         try send(["method":"initialized","params":Object()])
     }

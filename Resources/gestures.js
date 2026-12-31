@@ -52,6 +52,7 @@ function renderEdges(){
  function line(a,b,cross=false){
    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
    path.setAttribute('d',edgeCurve(a,b,cross));
+   if(!cross)path.dataset.child=b.n.id;
    const onRoute=route.some(n=>n.id===b.n.id);
    path.setAttribute('fill','none');path.setAttribute('stroke',cross?'#7e78ac':onRoute?'#343a43':'#ced3d9');
    path.setAttribute('stroke-width',cross?'1.6':onRoute?'1.7':'1.3');

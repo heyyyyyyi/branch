@@ -3,9 +3,7 @@ import AppKit
 extension Branch {
     func loadCodexEntries(){
         DispatchQueue.global(qos:.userInitiated).async {
-            let home=ProcessInfo.processInfo.environment["CODEX_HOME"].map{URL(fileURLWithPath:$0)}
-                ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex")
-            let entries=CodexEntry.recent(home:home)
+            let entries=CodexEntry.recent(home:CodexActivity.home)
             DispatchQueue.main.async {
                 self.codexEntries=entries
                 self.send(self.map,"threads",["entries":entries.map{["id":$0.id,"name":$0.name,"folder":($0.cwd as NSString).lastPathComponent]}])

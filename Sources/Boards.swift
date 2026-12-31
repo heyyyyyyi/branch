@@ -51,6 +51,7 @@ extension Branch {
             file=destination
             UserDefaults.standard.set(file==Self.original ? nil:file.lastPathComponent,forKey:"currentBoard")
             tree=replacement
+            codexActivity=[:]
             icons=Applications.icons(terminal:tree.terminal)
             lastPane=""
             send(map,"switched")

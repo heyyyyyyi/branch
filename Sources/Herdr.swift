@@ -246,7 +246,7 @@ extension Herdr {
         guard let item = list.first(where:{ $0.pane == target || $0.name == target }),
               expectedSession.isEmpty || item.session == expectedSession ||
                 (item.session.isEmpty && !item.name.isEmpty && item.name == expectedName) else {
-            throw HerdrError("unavailable","这个会话已不在原面板。点「连接 herdr」重新关联，或在详情中恢复会话。")
+            throw HerdrError("unavailable","这个会话已不在原面板。点「会话」刷新状态，或在详情中恢复会话。")
         }
         try focus(item.pane)
         for pause in [0.03,0.09,0.18] {

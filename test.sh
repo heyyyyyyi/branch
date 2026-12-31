@@ -15,10 +15,12 @@ fi
 run_test Tree Sources/{Tree,Destinations}.swift
 run_test Herdr Sources/Herdr.swift
 run_test Binding Sources/{Tree,Herdr,Binding,Destinations}.swift
+run_test Activity Sources/{Tree,Destinations,Herdr,Binding,CodexIndex,Activity}.swift
 run_test Destination Sources/{Tree,Destinations}.swift
 if command -v node >/dev/null; then
   for script in Resources/*.js; do node --check "$script"; done
   node Tests/LayoutTests.js
+  node Tests/ActivityTests.js
   node Tests/CaptureTests.js
   swiftc -swift-version 5 -module-cache-path .build/cache Sources/{Tree,Destinations}.swift Tools/Examples.swift -o .build/test-examples
   node Tests/ExamplesTests.js
