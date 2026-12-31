@@ -2,24 +2,32 @@
   <img src="docs/assets/icon.png" alt="" width="42" height="42" align="absmiddle"> Branch
 </h1>
 
-<p align="center"><strong>上屏专注，下屏导航。</strong><br>
-把 Codex 会话、代码、网页和笔记放在同一张任务图上。点一下，就回到刚才那一步。</p>
+<p align="center"><strong>工作有分支，思路不断。</strong><br>
+把会话、代码、网页和笔记连成一张工作树。点一下卡片，回到刚才那一步。</p>
 
 <p align="center">
-  <a href="#快速开始">快速开始</a> ·
-  <a href="docs/examples/README.md">工作流画布</a> ·
-  <a href=".agents/skills/branch-setup/SKILL.md">Codex Skill</a> ·
-  <a href="https://raw.githubusercontent.com/heyyyyyyi/branch/main/docs/assets/branch.mp4">高清演示 ↗</a> ·
+  <a href="https://raw.githubusercontent.com/heyyyyyyi/branch/main/docs/assets/branch.mp4"><strong>▶ 看 30 秒短片</strong></a>　·　
+  <a href="https://github.com/heyyyyyyi/branch/raw/refs/heads/main/docs/assets/Branch-Demo.zip"><strong>下载交互 Demo</strong></a>　·　
+  <a href="#快速开始">在 Mac 上使用</a>　·　
   <a href="docs/guide.md">使用指南</a>
 </p>
 
-[![Branch 双屏交互演示。上屏从 VS Code 新建 Codex 会话，下屏生成卡片。沿分支查看 Notion、MDN、本地预览和 GitHub，再回到同一条 herdr 会话。](docs/assets/branch.gif)](https://raw.githubusercontent.com/heyyyyyyi/branch/main/docs/assets/branch.mp4)
+[![点进「行星搜索」这一支，从 Codex 会话打开浏览器验证，再回到原会话。悬停查看另一条任务的进展。](docs/assets/branch.gif)](https://raw.githubusercontent.com/heyyyyyyi/branch/main/docs/assets/branch.mp4)
 
-<p align="center"><sub>Orbit · 30 秒双屏交互动画，使用虚构项目和示例数据。<a href="docs/assets/branch.png">查看静态图</a>　·　<a href="docs/guide.md#体验-orbit-示例">在自己的 Mac 上试一遍</a></sub></p>
+<p align="center"><sub>Orbit · 虚构项目，使用模拟数据。自动放大是短片和网页 Demo 的演示效果。<a href="docs/assets/branch.png">静态图</a>　·　<a href="https://raw.githubusercontent.com/heyyyyyyi/branch/main/docs/assets/dual-display.mp4">双屏演示</a></sub></p>
 
-## 从一个任务出发
+## 刚才，做到哪了？
 
-假设你在给搜索框加键盘导航。一个 Agent 正在跑回归，你要查键盘事件、看浏览器里的效果，还得回到刚才的代码。
+你在改搜索框。浏览器里刚验证完，另一条回归测试也跑完了。之前负责搜索的会话，是哪一个？
+
+**沿着「行星搜索」这一支走。** 交互清单、写代码的 Codex 会话和本地预览挂在一起。点「本地预览」看结果，按 <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>←</kbd> 回到刚才的会话，接着说「验证通过，准备合并」。
+
+**其他任务，看一眼就够了。** 右上角汇总了谁在运行、谁在等你。鼠标移到「回归测试」上，它在树里的位置就会亮起。准备好再点进去。
+
+[下载离线 Demo](https://github.com/heyyyyyyi/branch/raw/refs/heads/main/docs/assets/Branch-Demo.zip)，解压后双击 **demo.html**。点「行星搜索 → 键盘导航 → 打开本地预览」，按两次 ↓，回车选中土星。无需安装或登录。[查看源码](docs/demo.html)
+
+<details>
+<summary>在 Mac 上新建分支、切回会话和记录进度</summary>
 
 | 你想做的事 | 在 Branch 里 |
 | --- | --- |
@@ -29,6 +37,10 @@
 | 看谁在等你 | 右上角「会话」汇总当前画布的 Codex 和 herdr 状态。悬停预览路径，点名称定位，点 ↗ 打开会话。 |
 | 切回另一条任务 | 在 herdr 里新开的 Agent 会自动上图。点会话卡片切回面板，或用 `/j` 直接搜名字。 |
 | 收工，留好明天的起点 | 打开「今日日志」，把当天新增、完成的节点和最后停留的位置导出为 Markdown。 |
+
+[使用 Codex Skill 安装](.agents/skills/branch-setup/SKILL.md)　·　[导入 Orbit 示例](docs/guide.md#体验-orbit-示例)
+
+</details>
 
 ## 工作流画布
 

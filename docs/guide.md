@@ -1,6 +1,16 @@
 # Branch 使用指南
 
-[返回产品页](../README.md) · [双屏演示](assets/branch.mp4) · [静态预览](assets/branch.png) · [安装助手](../.agents/skills/branch-setup/SKILL.md)
+[返回产品页](../README.md) · [30 秒短片](https://raw.githubusercontent.com/heyyyyyyi/branch/main/docs/assets/branch.mp4) · [双屏演示](https://raw.githubusercontent.com/heyyyyyyi/branch/main/docs/assets/dual-display.mp4) · [静态预览](assets/branch.png) · [安装助手](../.agents/skills/branch-setup/SKILL.md)
+
+## 先试一遍
+
+[下载交互 Demo](https://github.com/heyyyyyyi/branch/raw/refs/heads/main/docs/assets/Branch-Demo.zip)，解压后用浏览器打开 [demo.html](demo.html)。这个文件可以单独分享，离线运行，无需登录。
+
+1. 点「行星搜索」，再点「键盘导航」。从会话里打开本地预览，按两次 ↓，回车选中土星。
+2. 按 ⌃⌥ ← 或点「返回会话」，确认回到了同一条会话。点右上角 × 回到工作树。
+3. 打开「会话」，把鼠标移到「回归测试」上。沿着高亮的线看到「发布检查」，点名称定位，点 ↗ 打开。点「重新体验」可以从头开始。
+
+短片和网页用虚构的 Orbit 项目演示。网页里的应用窗口与会话状态均为模拟，选中行星后会模拟回归测试完成。点进主题的自动放大仅用于短片和网页。Mac 客户端可悬停高亮、点击跳转，用 ⌘ 滚动手动缩放画布。客户端的 ⌃⌥ ← 返回上一个访问的目标。
 
 ## 从源码运行
 
