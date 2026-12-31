@@ -7,6 +7,7 @@
 
 <p align="center">
   <a href="#快速开始">快速开始</a> ·
+  <a href="docs/examples/README.md">工作流画布</a> ·
   <a href=".agents/skills/branch-setup/SKILL.md">Codex Skill</a> ·
   <a href="https://raw.githubusercontent.com/heyyyyyyi/branch/main/docs/assets/branch.mp4">高清演示 ↗</a> ·
   <a href="docs/guide.md">使用指南</a>
@@ -27,6 +28,32 @@
 | 对照资料和结果 | 把 Notion 清单、MDN 文档和本地 HTML 挂在对应步骤下。点卡片打开目标，按 <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>←</kbd> 返回。 |
 | 切回另一条任务 | 在 herdr 里新开的 Agent 会自动上图。点会话卡片切回面板，或用 `/j` 直接搜名字。 |
 | 收工，留好明天的起点 | 打开「今日日志」，把当天新增、完成的节点和最后停留的位置导出为 Markdown。 |
+
+## 工作流画布
+
+**Agent 回归评测**　准确率从 80% 升到 85%，两条原本正确的工单却开始误选退款工具。点「只看退化样本」找出这两条，再沿分支核对 Trace、补断言、记下发布决定。
+
+[![Branch 的 Agent 回归评测示例。黑色根节点分出评测集、版本对比和上线评审，当前路径定位到路由退化。](docs/assets/eval-board.png)](docs/examples/README.md#agent-回归评测)
+
+<details>
+<summary><strong>API 延迟排查</strong>　三个请求都超过 1 秒，其中两个的数据库耗时占比超过 80%。</summary>
+
+[![对比发布前后的 P95，筛选慢请求，查看数据库耗时占比，最后验证恢复。](docs/assets/api-board.png)](docs/examples/README.md#api-延迟排查)
+
+[查看排查过程 →](docs/examples/README.md#api-延迟排查)
+</details>
+
+<details>
+<summary><strong>A/B 实验复盘</strong>　整体转化率提高了 1 个百分点，移动端却在下降。</summary>
+
+[![从实验设计和数据核查，到按设备拆解转化差异、复查护栏。](docs/assets/ab-board.png)](docs/examples/README.md#实验复盘)
+
+[查看复盘过程 →](docs/examples/README.md#实验复盘)
+</details>
+
+三套画布都能导入，附带可筛选的本地模拟数据和 Markdown 导出。Codex 会话与 Notion 页面由你绑定。
+
+[查看全部大图](docs/examples/README.md)　·　[导入到 Branch →](docs/examples/README.md#导入到-branch)
 
 ## 快速开始
 
@@ -64,6 +91,14 @@ bash .agents/skills/branch-setup/scripts/setup.sh --start
 ```
 
 首次启动会从源码构建，在本地签名并校验 `dist/Branch.app`。应用未经公证。已有构建会直接复用，更新方式见[使用指南](docs/guide.md#从源码运行)。
+
+### 导入工作流画布
+
+```sh
+bash .agents/skills/branch-setup/scripts/setup.sh --examples
+```
+
+在 **设置 → 导入画布副本** 中选择 `dist/Examples/` 下的任一 JSON。[跟着三个例子走一遍](docs/examples/README.md)。
 
 ### 试试片中的行星搜索
 

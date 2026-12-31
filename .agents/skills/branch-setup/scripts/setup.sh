@@ -1,12 +1,12 @@
 #!/bin/bash
-# Usage: setup.sh [--check|--build|--start|--demo] [path-to-Branch]
+# Usage: setup.sh [--check|--build|--start|--demo|--examples] [path-to-Branch]
 set -euo pipefail
-usage() { echo 'Usage: setup.sh [--check|--build|--start|--demo] [path-to-Branch]'; }
+usage() { echo 'Usage: setup.sh [--check|--build|--start|--demo|--examples] [path-to-Branch]'; }
 die() { printf 'Branch: %s\n' "$*" >&2; exit 1; }
 mode="${1:---check}"
 case "$mode" in
   --help|-h) usage; exit 0 ;;
-  --check|--build|--start|--demo) ;;
+  --check|--build|--start|--demo|--examples) ;;
   *) usage >&2; exit 2 ;;
 esac
 if (( $# > 2 )); then usage >&2; exit 2; fi
@@ -42,6 +42,12 @@ cd -- "$repo" || die 'Cannot enter checkout directory.'
 echo 'Branch source found.'
 if [[ "$mode" == --check ]]; then exit 0; fi
 
+if [[ "$mode" == --examples ]]; then
+  mkdir -p .build/cache
+  swiftc -swift-version 5 -module-cache-path .build/cache Sources/Tree.swift Sources/Destinations.swift Tools/Examples.swift -o .build/branch-examples
+  .build/branch-examples
+  exit 0
+fi
 if [[ "$mode" == --demo ]]; then
   [[ ! -e dist/Orbit.json ]] || die 'dist/Orbit.json already exists. Import that file or move it before regenerating.'
   mkdir -p .build/cache

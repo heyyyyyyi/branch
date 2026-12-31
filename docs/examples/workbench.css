@@ -1,0 +1,34 @@
+* { box-sizing:border-box }
+:root { font:15px/1.6 -apple-system,"PingFang SC",sans-serif; color:#202125; background:#fdfdfc; font-variant-numeric:tabular-nums }
+body { margin:auto; max-width:1160px; padding:0 clamp(16px,4vw,56px) }
+header, header strong, nav, #tools, footer { display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+header, footer { justify-content:space-between }
+header { padding:20px 0; border-bottom:1px solid #dedfe1 }
+header strong { font-size:20px; letter-spacing:-.6px }
+header img { width:30px }
+a, button, input { font:inherit; font-size:14px; text-decoration:none; padding:6px 14px; border-radius:24px; color:#4e5257; background:transparent; border:none }
+a:hover, button:hover { background:#eceeed }
+a[aria-current] { background:#202125; color:white }
+button { border:1px solid #ccced1; color:#202125; cursor:pointer; margin-left:auto }
+input { border:1px solid #ccced1; width:100px; background:white }
+input:invalid { border-color:#ad4c26 }
+header span, #context, footer, th, label { color:#63666c; font-size:13px }
+#context { margin:52px 0 5px; font:13px ui-monospace,monospace; letter-spacing:1px }
+h1 { margin:0 0 30px; font-weight:620; letter-spacing:-1px; font-size:clamp(26px,4vw,38px) }
+#metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(148px,1fr)); border:1px solid #dedfe1; background:#dedfe1; gap:1px; border-radius:15px; overflow:hidden }
+article { padding:20px 22px; background:white; color:#64686d; font-size:14px }
+article b { color:#202125; display:block; font-size:clamp(21px,3vw,30px); font-weight:550; letter-spacing:-.5px }
+#tools { margin:36px 0 16px }
+#filters { gap:4px }
+#scroll { overflow:auto; border:1px solid #e3e4e6; border-radius:12px; background:white }
+table { border-collapse:collapse; text-align:left; white-space:nowrap; width:100% }
+th, td { padding:12px 20px; border-bottom:1px solid #eaeaec }
+th { font-weight:500; background:#f7f8f8 }
+tr:last-child td { border:0 }
+td:first-child { font-family:ui-monospace,monospace; font-size:14px }
+tr:hover { background:#f9faf9 }
+.warn td:last-child { color:#a1471a; font-weight:600 }
+.good td:last-child { color:#107050; font-weight:600 }
+footer { margin:20px 0 42px; align-items:baseline }
+footer p { max-width:62ch; margin:0 }
+@media(max-width:680px) { header>span { display:none } nav { gap:4px } a,button { padding:6px 9px } #context { margin-top:32px } }

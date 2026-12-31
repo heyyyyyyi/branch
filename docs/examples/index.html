@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'">
+  <title>Branch · 示例工作台</title>
+  <link rel="stylesheet" href="workbench.css">
+  <script defer src="samples.js"></script>
+  <script defer src="workbench.js"></script>
+</head>
+<body>
+  <header>
+    <strong><img src="../../Resources/fish.svg" alt=""> Branch</strong>
+    <nav aria-label="工作流"><a href="#eval">Agent 评测</a><a href="#api">API 排障</a><a href="#ab">A/B 实验</a></nav>
+    <span>本地示例</span>
+  </header>
+  <main>
+    <p id="context"></p>
+    <h1></h1>
+    <section id="metrics" aria-label="对比结果"></section>
+    <section id="tools">
+      <nav id="filters" aria-label="筛选数据"></nav>
+      <label hidden>预算 (ms) <input id="budget" type="number" required min="1" max="60000" value="800"></label>
+      <button id="export" type="button">导出 Markdown ↓</button>
+    </section>
+    <div id="scroll"><table><thead></thead><tbody></tbody></table></div>
+    <footer><p id="method"></p><span>模拟数据 · 修改 samples.js 后刷新即可重算</span></footer>
+  </main>
+</body>
+</html>

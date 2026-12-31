@@ -1,6 +1,6 @@
 ---
 name: branch-setup
-description: Set up, build, launch, or troubleshoot Branch, the macOS canvas for Codex and herdr sessions from heyyyyyyi/branch. Use for first-run onboarding, not for Git branch operations.
+description: Set up, build, launch, troubleshoot or generate workflow examples for Branch, the macOS canvas for Codex and herdr sessions from heyyyyyyi/branch. Use for first-run onboarding, not for Git branch operations.
 ---
 
 # Branch setup
@@ -22,6 +22,8 @@ Work on the Mac that will run Branch. In a remote or non-macOS environment, give
 ## First use
 
 For an Orbit walkthrough, run the helper with `--demo "$PWD"` and offer the resulting `dist/Orbit.json` for **设置 → 导入画布副本**. If already generated, reuse that file. This builds a separate example with local HTML, VS Code and public documentation links. It does not create a Codex session. The file contains local paths, so generate it on the target Mac and keep the checkout in place.
+
+For Agent evaluation, API latency, or A/B experiment templates, run the helper with `--examples "$PWD"`. It creates three importable boards in `dist/Examples/` and preserves existing files. Keep the checkout and adjacent `views/` directory in place. Offer the relevant JSON for **设置 → 导入画布副本**. Refer to `docs/examples/README.md` for the sample walkthroughs. The reports use fictional local data. Codex and Notion cards are unbound until edited. Do not attach a personal session or page on the user's behalf unless asked.
 
 - If the board is empty, suggest **试用示例脑图** for a local example. On an existing board, leave it intact. For a non-mutating check open the quick input with ⌃⌥ B or ⌘ K in Branch, type `/`, then dismiss with Esc. Don't submit a test session, import a board, or send a prompt just to check the installation.
 - For a real named session, explain `/p 会话名` → Return → select a project directory → Tab for GUI or herdr → Return. Shift + Return on the project creates the session and card in the background. The name is not sent to the model. In contrast, `/s` submits a task in herdr.

@@ -20,4 +20,6 @@ if command -v node >/dev/null; then
   for script in Resources/*.js; do node --check "$script"; done
   node Tests/LayoutTests.js
   node Tests/CaptureTests.js
+  swiftc -swift-version 5 -module-cache-path .build/cache Sources/{Tree,Destinations}.swift Tools/Examples.swift -o .build/test-examples
+  node Tests/ExamplesTests.js
 fi

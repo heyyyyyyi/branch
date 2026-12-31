@@ -13,6 +13,10 @@ open dist/Branch.app
 
 应用使用本地临时签名，没有公证。重新构建之前先退出旧版。脚本在当前目录下创建 .build 和 dist。
 
+## 工作流画布
+
+[查看三套画布与导入步骤](examples/README.md)。Agent 回归评测、API 延迟排查和 A/B 实验复盘都带有本地可筛选报告。导入后右键编辑 Codex 和 Notion 卡片，关联自己的会话和页面。
+
 ## 体验 Orbit 示例
 
 在仓库根目录运行以下命令，生成一份可导入的示例。也可以直接在浏览器里打开 [Orbit 本地页面](orbit/index.html) 的本机副本。
