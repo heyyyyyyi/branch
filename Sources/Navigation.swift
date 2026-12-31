@@ -35,7 +35,7 @@ extension Branch {
                 guard Leaf.safeProject(folder),FileManager.default.fileExists(atPath:folder) else {
                     message("目录已失效，请在节点详情中重新选择。");return
                 }
-                Applications.launch("com.microsoft.VSCode",target:URL(fileURLWithPath:folder,isDirectory:true),done:report)
+                Applications.launch("com.microsoft.VSCode",target:URL(fileURLWithPath:folder),done:report)
             } else {Applications.launch("com.microsoft.VSCode",done:report)}
         case "notion":
             if let url = Leaf.notionURL(leaf?.link ?? "") {
@@ -58,9 +58,14 @@ extension Branch {
             activate(session.id)
             return
         }
-        if n.kind == "session" {
-            let target = n.agent.isEmpty ? n.pane : n.agent
-            guard !target.isEmpty, n.status != "offline" else {
+        if n.kind == "codex" {openCodex(n,using:n.openWith ?? "gui");return}
+        if n.kind == "session" || n.kind == "shortcut" {
+            guard let session = n.kind == "session" ? n : tree.node(n.targetID ?? ""),
+                  session.kind == "session" else {
+                showBoard();send(map,"detail",["id":id]);message("请选择要返回的会话。");return
+            }
+            let target = session.agent.isEmpty ? session.pane : session.agent
+            guard !target.isEmpty, session.status != "offline" else {
                 showBoard()
                 send(map,"detail",["id":id])
                 message("会话不在线，请恢复会话或重新关联。")
@@ -69,7 +74,7 @@ extension Branch {
             pending = id
             send(map,"progress",["id":id])
             focusQueue.async {
-                let result = Result {try Herdr().focusVerified(target,expectedSession:n.session)}
+                let result = Result {try Herdr().focusVerified(target,expectedSession:session.session)}
                 DispatchQueue.main.async {
                     guard self.navigation == ticket else {return}
                     self.pending = nil

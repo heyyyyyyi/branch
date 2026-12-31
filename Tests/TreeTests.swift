@@ -23,6 +23,20 @@ import Foundation
         try tree.save(to:url)
         let other = try Tree.load(url)
         precondition(other.nodes == tree.nodes && other.current=="b")
-        print("Tree tests passed")
+        precondition(tree.toggleLink("a","b"))
+        precondition(!tree.toggleLink("b","a"))
+        precondition(!tree.toggleLink("b","b"))
+        tree.removeCard("a")
+        precondition(tree.node("a")!.archived && tree.node("b")!.parent=="root")
+        tree.restore("a")
+        precondition(!tree.node("a")!.archived && tree.node("b")!.parent=="a")
+        tree.removeCard("root")
+        precondition(!tree.node("root")!.archived)
+        tree.edit("b"){$0.posX = -6; $0.posY = 35}
+        precondition(tree.toggleLink("a","b"))
+        try tree.save(to:url)
+        let restored = try Tree.load(url)
+        precondition(restored.node("b")?.posX == -6 && restored.node("a")?.links == ["b"])
+        print("Tree and card tests passed")
     }
 }

@@ -19,6 +19,12 @@ struct Leaf: Codable, Equatable {
     var finished: Double? = nil
     var workspace: String? = nil
     var customTitle: Bool? = nil
+    var posX: Double? = nil
+    var posY: Double? = nil
+    var links: [String]? = nil
+    var targetID: String? = nil
+    var openWith: String? = nil
+    var promoted: [String]? = nil
 }
 struct Tree: Codable {
     var nodes = [Leaf(id: "root", kind: "root", title: "我的工作台")]
@@ -65,13 +71,45 @@ struct Tree: Codable {
     }
     mutating func reparent(_ id: String, _ parent: String) {
         guard id != "root", node(parent) != nil, !ancestors(parent).contains(where: {$0.id == id}) else { return }
-        edit(id) { $0.parent = parent }
+        guard node(id)?.parent != parent, !ancestors(parent).contains(where:{$0.archived}) else {return}
+        edit(id) { $0.parent = parent; $0.posX = nil; $0.posY = nil }
+        edit(parent) { $0.collapsed = false }
         select(id)
     }
     mutating func archive(_ id: String) {
         guard id != "root", let n = node(id) else { return }
         if ancestors(current).contains(where: {$0.id == id}) { select(n.parent) }
         edit(id) { $0.archived.toggle() }
+    }
+    // Single-card removal leaves descendants and their live processes intact.
+    mutating func removeCard(_ id:String) {
+        guard let n = node(id), id != "root", !n.archived else {return}
+        let children = nodes.filter{$0.parent == id}.map{$0.id}
+        for child in children {edit(child){$0.parent = n.parent}}
+        if current == id {select(n.parent)}
+        edit(id){$0.archived = true; $0.promoted = children}
+    }
+    mutating func restore(_ id:String) {
+        guard let n = node(id), n.archived else {return}
+        for parent in ancestors(n.parent).reversed() where parent.archived {
+            edit(parent.id){$0.archived = false; $0.promoted = nil}
+        }
+        edit(id){$0.archived = false; $0.promoted = nil}
+        for child in n.promoted ?? [] where node(child)?.parent == n.parent {
+            edit(child){$0.parent = id}
+        }
+        select(id)
+    }
+    mutating func toggleLink(_ a:String,_ b:String) -> Bool {
+        guard a != b, node(a) != nil, node(b) != nil,
+              !ancestors(a).contains(where:{$0.archived}), !ancestors(b).contains(where:{$0.archived}) else {return false}
+        if node(a)?.links?.contains(b) == true || node(b)?.links?.contains(a) == true {
+            edit(a){$0.links?.removeAll{$0 == b}}
+            edit(b){$0.links?.removeAll{$0 == a}}
+            return false
+        }
+        edit(a){$0.links = ($0.links ?? []) + [b]}
+        return true
     }
     func journal(_ date: Date = Date()) -> String {
         let calendar = Calendar.current
@@ -91,6 +129,14 @@ struct Tree: Codable {
             if n.link.hasPrefix("https://") || n.link.hasPrefix("http://") {result += " (\(n.link))"}
         }
         return result + "\n\n## 下次从这里继续\n\n" + ancestors(current).reversed().map{$0.displayTitle}.joined(separator:" → ") + "\n"
+    }
+    func validateBoard() throws {
+        let ids=Set(nodes.map{$0.id})
+        guard nodes.first?.id=="root", nodes.first?.kind=="root", nodes.first?.parent=="",
+              ids.count==nodes.count, !ids.contains(""), history.allSatisfy({ids.contains($0)}),
+              nodes.allSatisfy({ancestors($0.id).last?.id=="root"}) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
     }
     func save(to url: URL) throws {
         let fm = FileManager.default

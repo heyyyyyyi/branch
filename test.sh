@@ -8,11 +8,12 @@ run_test() {
   swiftc -swift-version 5 -module-cache-path .build/cache "$@" "Tests/${name}Tests.swift" -o ".build/test-$name"
   ".build/test-$name"
 }
+run_test CodexIndex Sources/CodexIndex.swift
 run_test Tree Sources/{Tree,Destinations}.swift
 run_test Herdr Sources/Herdr.swift
 run_test Binding Sources/{Tree,Herdr,Binding,Destinations}.swift
 run_test Destination Sources/{Tree,Destinations}.swift
 if command -v node >/dev/null; then
-  node --check Resources/board.js
-  node --check Resources/capture.js
+  for script in Resources/*.js; do node --check "$script"; done
+  node Tests/LayoutTests.js
 fi

@@ -19,12 +19,18 @@ extension Leaf {
     }
     var destination: String {
         switch kind {
-        case "session","terminal": return "terminal"
+        case "codex": return openWith == "herdr" ? "terminal" : "codex"
+        case "session","terminal","shortcut": return "terminal"
         case "vscode","notion": return kind
         case "file": return "chrome"
         case "search","chrome": return Self.notionURL(link) != nil ? "notion":"chrome"
         default: return ""
         }
+    }
+    static func webURL(_ text:String) -> URL? {
+        guard let url = URL(string:text), ["http","https"].contains(url.scheme?.lowercased() ?? ""),
+              let host = url.host, !host.isEmpty, url.user == nil, url.password == nil else {return nil}
+        return url
     }
     static func notionURL(_ text:String) -> URL? {
         guard var c = URLComponents(string:text),

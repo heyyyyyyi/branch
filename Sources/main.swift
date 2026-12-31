@@ -9,7 +9,7 @@ final class Palette: NSPanel {
     override var canBecomeKey: Bool {true}
 }
 final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, NSWindowDelegate {
-    let file = FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("Branch/tree.json")
+    var file = Branch.initialFile()
     var tree = Tree()
     var board:NSWindow!
     var panel:Palette!
@@ -25,8 +25,9 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
     var navigation = 0
     var icons = [String:String]()
     var live = [LiveAgent]()
+    var codexEntries = [CodexEntry]()
     var labels = [String:String]()
-    var syncing = false
+    var starting = Set<String>()
     var unavailable = [String]()
     var path:String { tree.ancestors(tree.current).first(where:{!$0.path.isEmpty})?.path ?? "" }
     var screens:[NSScreen] { NSScreen.screens.sorted{$0.frame.midY < $1.frame.midY} }
@@ -86,7 +87,6 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         }
         unavailable = keys.install()
         board.orderFrontRegardless()
-        if tree.nodes.contains(where:{$0.kind == "session"}) {syncing = true}
         Timer.scheduledTimer(withTimeInterval:3,repeats:true) { [weak self] _ in self?.poll() }
         poll()
     }
@@ -131,7 +131,7 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
             rows[i]["project"] = Leaf.safeProject(n.path)
         }
         json["nodes"] = rows
-        let payload:[String:Any] = ["tree":json,"connected":connection,"path":path,"conflicts":unavailable,"agents":live.map{["pane":$0.pane,"name":$0.title,"status":$0.status,"group":labels[$0.workspace] ?? $0.workspace]}]
+        let payload:[String:Any] = ["tree":json,"boards":files.map{["key":$0.lastPathComponent,"name":boardName($0)]},"board":file.lastPathComponent,"connected":connection,"path":path,"conflicts":unavailable,"agents":live.map{["pane":$0.pane,"name":$0.title,"status":$0.status,"group":labels[$0.workspace] ?? $0.workspace]}]
         send(map,"state",payload.merging(["icons":icons]) {x,_ in x})
         send(input,"state",payload)
     }
@@ -153,7 +153,7 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
     }
     func launch(_ leaf:Leaf,_ focus:Bool,resume:Bool = false) {
         let id = leaf.id
-        syncing = true
+        starting.insert(id)
         tree.edit(id){$0.status="starting"}
         emit()
         DispatchQueue.global().async {
@@ -168,6 +168,7 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
                 problem = error.localizedDescription
             }
             DispatchQueue.main.async { [pane,problem] in
+                self.starting.remove(id)
                 self.tree.edit(id) { $0.pane = pane; $0.status = problem.isEmpty ? "idle":"error" }
                 self.emit()
                 if !problem.isEmpty {self.message(problem)}
@@ -176,9 +177,9 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         }
     }
     func poll() {
-        guard syncing,!busy else {return}
+        guard !busy else {return}
         busy = true
-        let ticket = navigation
+        let ticket = navigation, snapshotFile = file
         DispatchQueue.global().async {
             do {
                 let h = Herdr()
@@ -187,29 +188,29 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
                 let workspaceLabels = (try? h.workspaceLabels()) ?? [:]
                 DispatchQueue.main.async {
                     defer {self.busy = false}
+                    guard self.file == snapshotFile else {return}
                     let old = self.tree.nodes
+                    let previous = self.tree.current
+                    let changed = self.live != agents || self.labels != workspaceLabels || self.connection != "已连接"
                     self.live = agents
                     self.labels = workspaceLabels
                     self.connection = "已连接"
-                    for n in old where n.kind == "session" && n.status != "starting" {
-                        if let a = agents.first(where:n.matches) {
-                            self.tree.edit(n.id) {
-                                $0.status = a.status; $0.pane = a.pane
-                                if !a.session.isEmpty { $0.session = a.session }
-                            }
-                        } else if n.status != "error" {self.tree.edit(n.id){$0.status = "offline"}}
-                    }
-                    let previous = self.tree.current
-                    if self.pending == nil && ticket == self.navigation && !pane.isEmpty && pane != self.lastPane && !self.panel.isVisible {
+                    let added = self.tree.syncSessions(agents,labels:workspaceLabels,starting:self.starting)
+                    if self.pending == nil && ticket == self.navigation && !pane.isEmpty && (pane != self.lastPane || added.contains(where:{self.tree.node($0)?.pane == pane})) && !self.panel.isVisible {
                         self.lastPane = pane
                         if let n = self.tree.nodes.first(where:{$0.pane == pane && $0.status != "offline" && $0.status != "error" && $0.kind == "session" && !self.tree.ancestors($0.id).contains(where:{$0.archived})}) { self.tree.select(n.id) }
                     }
-                    self.emit(old != self.tree.nodes || previous != self.tree.current)
+                    let dirty = old != self.tree.nodes || previous != self.tree.current
+                    if dirty || changed {self.emit(dirty)}
+                    if !added.isEmpty {self.send(self.map,"joined",["ids":added])}
                 }
             } catch {
                 DispatchQueue.main.async {
-                    self.busy = false; self.live = []; self.connection = "未连接"; self.syncing = false
-                    self.emit(false); self.message("请先启动 herdr，再点「连接」")
+                    self.busy = false
+                    if self.connection != "未连接" {
+                        self.live = []; self.connection = "未连接"
+                        self.emit(false); self.message("herdr 已断开，正在自动重连")
+                    }
                 }
             }
         }
@@ -240,7 +241,16 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
             emit(); send(map,"fit")
         case "capture":showCapture()
         case "hide":hide()
-        case "connect":syncing = true; poll()
+        case "connect":poll()
+        case "threads":loadCodexEntries()
+        case "openWith":
+            guard let n=tree.node(id), n.kind=="codex", ["herdr","gui"].contains(text) else {return}
+            beginNavigation();openCodex(n,using:text)
+        case "switchBoard":switchBoard(text)
+        case "importBoard":switchBoard(nil)
+        case "pick":pickTarget(text)
+        case "card":saveCard(d)
+        case "position","link","remove","restore","arrange","move":changeCanvas(d,action:action,id:id,text:text)
         case "open":hide();activate(id)
         case "select":beginNavigation();tree.select(id);emit()
         case "app":hide();beginNavigation();openApp(text,from:id)
@@ -256,7 +266,6 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
             }
         case "back","next","up":navigate(action)
         case "collapse":tree.edit(id){$0.collapsed.toggle()};emit()
-        case "move":tree.reparent(id,text);emit()
         case "archive":tree.archive(id);emit()
         case "edit":
             if !text.isEmpty {tree.edit(id){$0.title = text; $0.customTitle = true; $0.body = d["body"] as? String ?? $0.body};emit()}
@@ -271,16 +280,6 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
             if picker.runModal() == .OK, let url = picker.url {
                 do {try text.write(to:url,atomically:true,encoding:.utf8)} catch {self.message(error.localizedDescription)}
             }
-        case "groupAll":
-            let count = tree.bindWorkspaces(live, labels:labels)
-            emit()
-            send(map,"fit")
-            self.message(count == 0 ? "已有会话都已关联" : "已关联 "+String(count)+" 个会话")
-        case "bind":
-            guard let a = live.first(where:{$0.pane == text}) else {return}
-            if let n = tree.nodes.first(where:{$0.matches(a) && !tree.ancestors($0.id).contains(where:{$0.archived})}) {tree.select(n.id)}
-            else {tree.append(Leaf(parent:id,kind:"session",title:a.title,path:a.cwd,pane:a.pane,agent:a.name,session:a.session,status:a.status,workspace:a.workspace),focus:true)}
-            emit()
         case "resume":
             guard var n = tree.node(id),n.status == "offline",!n.session.isEmpty else {return}
             n.agent = "br-"+String(UUID().uuidString.prefix(12)).lowercased()
@@ -336,11 +335,12 @@ final class Branch: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
                 n.link = url.absoluteString
             case "bookmark":
                 guard let agent = tree.ancestors(id).first(where:{$0.kind=="session"}), !agent.pane.isEmpty else {self.message("请先选择已绑定的会话");return}
-                let bookmark = n
+                let bookmark = n, bookmarkFile = file
                 DispatchQueue.global().async {
                     do {
                         let output = try Herdr().read(agent.agent.isEmpty ? agent.pane : agent.agent)
                         DispatchQueue.main.async {
+                            guard self.file == bookmarkFile else {return}
                             var leaf = bookmark
                             leaf.body = String(output.suffix(32000))
                             if leaf.title.isEmpty {leaf.title = "终端快照 " + Date.now.formatted(date:.omitted,time:.shortened)}

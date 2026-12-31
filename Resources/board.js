@@ -1,8 +1,8 @@
 'use strict';
 const $=s=>document.querySelector(s),main=$('main'),aside=$('aside');
 const post=(action,args={})=>window.webkit.messageHandlers.branch.postMessage({action,...args});
-const apps={terminal:'Terminal',vscode:'VS Code',chrome:'Chrome',notion:'Notion'};
-const kinds={root:['工作台','⌘'],task:['步骤','◇'],session:['终端会话','>_'],note:['笔记','≡'],idea:['想法','✧'],bookmark:['终端快照','☆'],file:['本地文件','▧'],chrome:['网页','◎'],search:['搜索','⌕'],vscode:['代码目录','〈〉'],notion:['Notion','N']};
+
+const kinds={codex:['Codex 会话','C'],shortcut:['终端入口','>_'],root:['工作台','⌘'],task:['步骤','◇'],session:['终端会话','>_'],note:['笔记','≡'],idea:['想法','✧'],bookmark:['终端快照','☆'],file:['本地文件','▧'],chrome:['网页','◎'],search:['搜索','⌕'],vscode:['代码目录','〈〉'],notion:['Notion','N']};
 const states={starting:'启动中',working:'进行中',done:'待查看',idle:'空闲',blocked:'等你确认',offline:'离线',error:'启动异常',unknown:'状态未知'};
 let followFit=true,tree,ctx,active,layout=[],scale=1,x=0,y=0,drag=null,timer,side='',shape='',showExamples=false;
 const node=id=>tree.nodes.find(n=>n.id===id);
@@ -16,34 +16,13 @@ function icon(kind,fallback){
   const img=el('img','','appicon');img.alt='';img.src=ctx.icons[kind];return img
 }
 const application=(target,id=active)=>post('app',{text:target,id});
-function dock(){
- const bar=$('#apps');bar.replaceChildren();
- for(const [kind,name] of Object.entries(apps)){
-   const b=button('',()=>application(kind),'appbutton '+kind);
-   b.title=kind==='vscode'?'用 VS Code 打开当前项目':kind==='terminal'?'回到当前任务的终端':'打开 '+name;
-   b.append(icon(kind),el('span',name));bar.append(b)
- }
+function isExample(n) {
+ return !showExamples && tree.nodes.some(k=>k.kind==='session'&&visible(k)) &&
+   chain(n.id).some(k=>k.title==='示例 · 探索一篇论文' && !k.customTitle && !chain(active).includes(k))
 }
 function arrange(nodes){
-  const children=new Map(),result=[];
-  const example=nodes.find(n=>n.title==='示例 · 探索一篇论文'&&n.parent==='root'&&!n.customTitle);
-  const hideExample=example&&!showExamples&&!chain(active).includes(example)&&nodes.some(n=>n.kind==='session'&&visible(n));
-  for(const n of nodes){
-    if(n.archived||(hideExample&&n===example))continue;
-    if(!children.has(n.parent))children.set(n.parent,[]);
-    children.get(n.parent).push(n)
-  }
-  let row=0;
-  function visit(n,level,parent){
-    const kids=children.get(n.id)||[];
-    const p={n,x:parent?parent.x+parent.w+76:0,w:level===0?166:level===1?258:330,y:0,parent,total:kids.length};result.push(p);
-    if(kids.length&&!n.collapsed){
-      const positions=kids.map(k=>visit(k,level+1,p));
-      p.y=(positions[0]+positions.at(-1))/2;
-    }else p.y=row++*85;
-    return p.y
-  }
-  visit(nodes[0],0,null);return result
+ const example=nodes.find(n=>n.title==='示例 · 探索一篇论文'&&n.parent==='root'&&isExample(n));
+ return arrangeCards(nodes,example?.id)
 }
 function transform(){
  $('#world').style.transform='translate('+x+'px,'+y+'px) scale('+scale+')';
@@ -52,13 +31,14 @@ function transform(){
 function fit(){
  if(!layout.length)return;
  followFit=true;
- const w=Math.max(...layout.map(p=>p.x+p.w)),h=Math.max(...layout.map(p=>p.y))+68;
+ const minX=Math.min(...layout.map(p=>p.x)),minY=Math.min(...layout.map(p=>p.y));
+ const w=Math.max(...layout.map(p=>p.x+p.w))-minX,h=Math.max(...layout.map(p=>p.y))+68-minY;
  const top=main.offsetTop?50:82,bottom=94;
  const target=Math.min(1.12,(main.clientWidth-100)/w,(main.clientHeight-top-bottom)/h);
- scale=Math.max(.78,target);
- x=Math.max(35,(main.clientWidth-w*scale)/2);
- y=top+Math.max(0,(main.clientHeight-top-bottom-h*scale)/2);
- transform();if(target<.78)center(active)
+ scale=Math.max(.18,target);
+ x=(main.clientWidth-w*scale)/2-minX*scale;
+ y=top+(main.clientHeight-top-bottom-h*scale)/2-minY*scale;
+ transform();if(target<.18)center(active)
 }
 function zoom(newScale,px=main.clientWidth/2,py=main.clientHeight/2){
  followFit=false;const next=Math.max(.18,Math.min(2,newScale));x=px-(px-x)*next/scale;y=py-(py-y)*next/scale;scale=next;transform()
@@ -80,6 +60,8 @@ function subtext(n,total){
  }
  if(n.kind==='task')return total?total+' 个分支':'查看步骤';
  if(n.kind==='session')return 'Terminal';
+ if(n.kind==='shortcut')return 'herdr · '+(node(n.targetID)?.title||'重新选择会话');
+ if(n.kind==='codex')return n.status==='starting'?'正在恢复会话':n.openWith==='herdr'?'Codex · herdr':'Codex · GUI';
  if(n.kind==='notion'||n.destination==='notion')return n.link?'Notion · 页面':'Notion';
  if(n.kind==='vscode')return 'VS Code · 项目';
  if(n.kind==='file')return 'Chrome · 本地文件';
@@ -95,25 +77,20 @@ function draw(reset,follow){
  const empty=tree.nodes.filter(visible).length===1;
  $('#first').hidden=!empty;$('#world').hidden=empty;
  const route=chain(active);
- for(const {n,x:X,y:Y,w,parent,total} of layout){
-   const [label,symbol]=kinds[n.kind]||kinds.task;
-   if(parent){
-     const xp=parent.x+parent.w,yp=parent.y+34;
-     const line=document.createElementNS('http://www.w3.org/2000/svg','path');
-     line.setAttribute('d','M'+xp+' '+yp+' C'+(xp+48)+' '+yp+' '+(X-48)+' '+(Y+34)+' '+X+' '+(Y+34));
-     line.setAttribute('fill','none');line.setAttribute('stroke',route.includes(n)?'#343a43':'#ced3d9');
-     line.setAttribute('stroke-width',route.includes(n)?'1.7':'1.3');
-     if(['idea','note','bookmark'].includes(n.kind))line.setAttribute('stroke-dasharray','4 4');
-     $('#edges').append(line)
-   }
+ renderEdges();
+ for(const p of layout){
+   const {n,x:X,y:Y,w,total}=p;
+   const [,symbol]=kinds[n.kind]||kinds.task;
    const destination=n.destination||n.kind;
    const b=el('div','','node '+destination+(active===n.id?' selected':'')+(route.includes(n)?' route':''));
-   b.dataset.id=n.id;
+   b.dataset.id=n.id;p.element=b;
+   if(linkFrom===n.id)b.classList.add('link-source');
    Object.assign(b.style,{left:X+'px',top:Y+'px',width:w+'px'});
    const action=subtext(n,total);
-   const body=button('',e=>{closeSide();post(e.altKey?'select':'open',{id:n.id})},'nodebody');
+   const body=button('',e=>activateCard(n,e),'nodebody');
+   body.onpointerdown=e=>startDrag(e,p,body);
    if(active===n.id)body.setAttribute('aria-current','true');
-   body.title=n.title+'\n'+action+' · 右键编辑';
+   body.title=n.title+'\n'+action+' · 拖动移动 · 右键编辑';
    const text=el('span','','content'),meta=el('span','','meta');
    meta.append(el('span',action,'type'));
    if(n.kind==='session'||n.finished){
@@ -130,51 +107,62 @@ function draw(reset,follow){
      const editor=button('',()=>application('vscode',n.id),'editor');
      editor.title='在 VS Code 打开此目录';editor.setAttribute('aria-label',editor.title+' '+n.title);editor.append(icon('vscode'));b.append(editor)
    }
-   const tools=el('div','','node-tools');
-   const edit=button('···',()=>detail(n.id),'more');
-   edit.title='编辑或重命名';
-   const add=button('+',()=>{post('select',{id:n.id});post('capture')},'add');
-   add.title='添加子节点';tools.append(edit,add);b.append(tools);
+   if(n.kind==='codex'){
+     const other=n.openWith==='herdr'?'gui':'herdr';
+     const open=button('',()=>post('openWith',{id:n.id,text:other}),'editor');
+     open.title=other==='gui'?'这次在 Codex GUI 打开':'这次在 herdr 中恢复';
+     open.setAttribute('aria-label',open.title);
+     open.append(icon(other==='gui'?'codex':'terminal'));b.append(open)
+   }
+   b.append(toolsFor(n));
    if(total){
      const fold=button(n.collapsed?'+'+total:'−',()=>post('collapse',{id:n.id}),n.collapsed?'fold closed':'fold');
      fold.title=n.collapsed?'展开分支':'折叠分支';b.append(fold)
    }
-   b.oncontextmenu=e=>{e.preventDefault();detail(n.id)};
+   b.oncontextmenu=e=>{e.preventDefault();editor(n.id)};
    $('#leaves').append(b)
  }
  if(reset)fit();else if(follow)center(active)
 }
 function closeSide(){aside.hidden=true;side=''}
 function openSide(name,title){
- side=name;aside.hidden=false;aside.replaceChildren(button('×',closeSide,'close'),el('h2',title))
+ cancelLink();closeComposer();side=name;aside.hidden=false;aside.replaceChildren(button('×',closeSide,'close'),el('h2',title))
 }
 function row(...items){const r=el('div','','row');r.append(...items);aside.append(r)}
 function detail(id){
- const n=node(id);if(!n)return;openSide('detail',kinds[n.kind][0]);
- const title=el('input'),body=el('textarea');title.value=n.title;body.rows=n.kind==='bookmark'?14:6;body.value=n.body;
+ const n=node(id);if(!n)return;
+ if(['notion','chrome','search','vscode','file','shortcut','codex'].includes(n.kind))return editor(id);
+ openSide('detail',kinds[n.kind][0]);
+ const title=el('input'),body=el('textarea');title.value=n.title;body.rows=n.kind==='bookmark'?14:4;body.value=n.body;
  aside.append(el('label','名称'),title,el('label',n.kind==='bookmark'?'终端快照 · 仅本地保存':'内容'),body);
  if(n.link)aside.append(el('p',n.link));
- if(n.workspace)aside.append(el('p','工作区 · '+n.workspace));
- if(n.pane)aside.append(el('p','herdr · '+n.pane+' '+(n.session||'')));
+
+ if(n.pane)aside.append(el('p','herdr · '+n.pane));
+ title.setAttribute('aria-label','卡片名称');body.setAttribute('aria-label','卡片备注');
  if(n.kind==='bookmark'){
    const search=el('input');search.placeholder='查找命令或输出，回车定位';
    search.onkeydown=e=>{if(e.key==='Enter'){const i=body.value.indexOf(search.value);if(i>=0){body.focus();body.setSelectionRange(i,i+search.value.length);body.scrollTop=body.value.slice(0,i).split('\n').length*21-70}else toast('快照中未找到')}};
    aside.append(search);
  }
- row(button('保存',()=>{if(!title.value.trim())return;post('edit',{id,text:title.value,body:body.value});closeSide()},'primary'),button('新建分支',()=>{post('select',{id});post('capture');closeSide()}),button('打开',()=>post('open',{id})));
+ row(button('保存',()=>{if(!title.value.trim())return;post('edit',{id,text:title.value,body:body.value});closeSide()},'primary'),button('添加子卡片',()=>composer(id)),button('关联',()=>startLink(id)));
  if(n.project && n.kind!=='vscode')row(button('在 VS Code 打开',()=>application('vscode',id)),button('固定代码目录',()=>{post('pin',{id,text:'vscode'});closeSide()}));
  if(n.kind==='session'&&n.status==='offline'&&n.session)row(button('恢复 Codex 会话',()=>{closeSide();post('resume',{id})}));
  if(id!=='root'){
-   const menu=el('select');for(const p of tree.nodes.filter(n=>visible(n)&&!chain(n.id).some(k=>k.id===id)))menu.add(new Option(p.title,p.id));
+   const menu=el('select');parentOptions(menu,n.parent,id);
    menu.value=n.parent;menu.onchange=()=>{post('move',{id,text:menu.value});closeSide()};
    aside.append(el('label','移动到'),menu);
-   row(button(n.finished?'重新打开':'标为完成',()=>{post('done',{id});closeSide()}),button('归档整条分支',()=>{post('archive',{id});closeSide()},'warn'));
+   row(button(n.finished?'重新打开':'标为完成',()=>{post('done',{id});closeSide()}),button('归档分支',()=>{post('archive',{id});closeSide()}),button('删除卡片',()=>removeCard(id),'warn'));
  }
  aside.append(el('label','工作目录 · 子节点继承'),el('p',n.path||'使用上级目录'));
  row(button('选择文件夹',()=>{closeSide();post('directory',{id})}));
 }
 function settings(){
  openSide('settings','工作台设置');
+ const boards=el('select');
+ for(const b of ctx.boards||[])boards.add(new Option(b.name,b.key));
+ boards.value=ctx.board;boards.onchange=()=>post('switchBoard',{text:boards.value});
+ aside.append(el('label','当前画布'),boards);
+ row(button('导入画布副本',()=>post('importBoard')));
  const terminal=el('select');
  for(const [name,bundle] of [['iTerm2','com.googlecode.iterm2'],['Terminal','com.apple.Terminal'],['Ghostty','com.mitchellh.ghostty'],['WezTerm','com.github.wez.wezterm'],['Warp','dev.warp.Warp-Stable']])terminal.add(new Option(name,bundle));
  terminal.value=tree.terminal;terminal.onchange=()=>post('terminal',{text:terminal.value});
@@ -183,26 +171,20 @@ function settings(){
  aside.append(el('label','键盘'),el('p','⌃⌥ B　快捷输入\n⌃⌥ ← / →　后退 / 前进\n⌃⌥ ↑　返回父节点\n⌥ 单击　只选中，不切换应用'));
  aside.lastChild.style.whiteSpace='pre-line';
  if(ctx.conflicts.length)aside.append(el('p','快捷键冲突　'+ctx.conflicts.join('、'),'warn'));
- aside.append(el('label','归档 · 点击恢复'));
+ aside.append(el('label','已删除和归档 · 点击恢复'));
  const items=tree.nodes.filter(n=>n.archived);
  if(tree.nodes.some(n=>n.title==='示例 · 探索一篇论文'))row(button(showExamples?'隐藏示例':'显示示例',()=>{showExamples=!showExamples;closeSide();draw(true,true)}));
- if(!items.length)aside.append(el('p','暂无归档'));
- for(const n of items)aside.append(button(n.title,()=>{post('archive',{id:n.id});closeSide()},'item'));
+ if(!items.length)aside.append(el('p','暂无已删除的卡片'));
+ for(const n of items)aside.append(button(n.title,()=>{post('restore',{id:n.id});closeSide()},'item'));
 }
 function sessionList(){
- openSide('connect','关联已有会话');
- aside.append(el('p','先在终端启动 herdr。点击会话，把它关联到当前节点下。只在你主动创建书签时读取终端输出。'));
- if(!ctx.agents.length)aside.append(el('p',ctx.connected==='已连接'?'暂无活跃的 Agent':'等待连接 herdr…'));
- if(ctx.agents.length)row(button('按工作区关联全部',()=>{post('groupAll');closeSide()},'primary'));
- const groups=new Set(ctx.agents.map(a=>a.group));
- for(const group of groups){
-   aside.append(el('label',group));
-   for(const a of ctx.agents.filter(a=>a.group===group)){
-     const b=button(a.name,()=>{post('bind',{text:a.pane});closeSide()},'item');
-     b.append(el('small',a.pane+' · '+(states[a.status]||a.status)));aside.append(b)
-   }
+ openSide('connect','herdr 自动同步');
+ aside.append(el('p',ctx.connected==='已连接'?'每 3 秒同步一次。点击会话可在画布上定位。':'等待 herdr 启动，连接后自动同步。'));
+ for(const n of tree.nodes.filter(n=>n.kind==='session'&&visible(n))){
+   const b=button(n.title,()=>{post('select',{id:n.id});closeSide();center(n.id)},'item');
+   b.append(el('small',n.pane+' · '+(states[n.status]||n.status)));aside.append(b)
  }
- row(button('重新连接',()=>post('connect')))
+ row(button('立即刷新',()=>post('connect')))
 }
 function jump(){
  openSide('jump','查找节点');
@@ -213,6 +195,18 @@ function jump(){
  input.onkeydown=e=>{if(e.key==='Enter')list.firstChild?.click()};input.oninput();input.focus()
 }
 window.receive=(event,p)=>{
+ if(event==='switched'){
+   closeSide();closeComposer();cancelLink();lastRemoved='';shape='';showExamples=false;$('#toast').hidden=true;return
+ }
+ if(cardEvent(event,p))return;
+ if(event==='state'&&moving){pendingState={base:ctx,payload:p};return}
+ if(event==='joined'){
+   if(!side&&!draft&&!moving&&p.ids.length>0){
+     if(p.ids.length===1)center(p.ids[0]);
+     toast(p.ids.length===1?'已添加会话 · '+(node(p.ids[0])?.title||'herdr'):'已添加 '+p.ids.length+' 个会话',2000)
+   }
+   return
+ }
  if(event==='arrived')return toast(p.text,1800);
  if(event==='progress'){
     document.querySelectorAll('.node').forEach(el=>el.classList.toggle('pending',el.dataset.id===p.id));return
@@ -228,25 +222,27 @@ window.receive=(event,p)=>{
  const previousAgents=JSON.stringify(ctx?.agents);
  const previousConnection=ctx?.connected;
  const prev=active,first=!tree,iconsChanged=ctx?.tree.terminal!==p.tree.terminal;ctx=p;tree=p.tree;active=tree.history[tree.cursor];
- if(first||iconsChanged)dock();
- const next=JSON.stringify(tree.nodes.map(n=>[n.id,n.parent,n.collapsed,n.archived,n.title,n.status,n.finished,n.path,n.destination]));
- const reset=first||tree.nodes.length<=2&&shape!==next||(!drag&&followFit&&layout.length!==arrange(tree.nodes).length);
+
+ const next=JSON.stringify(tree.nodes.map(n=>[n.id,n.parent,n.collapsed,n.archived,n.title,n.status,n.finished,n.path,n.destination,n.posX,n.posY,n.links,n.link,n.targetID,n.openWith,n.session]));
+ const reset=first||(!drag&&followFit&&layout.length!==arrange(tree.nodes).length);
  $('#connect').textContent='●  '+(p.connected==='已连接'?'herdr':'连接 herdr');$('#connect').className=p.connected==='已连接'?'on':'';
  if(next!==shape||active!==prev||iconsChanged)draw(reset,active!==prev);
+ if(draft?.kind==='shortcut'&&(previousAgents!==JSON.stringify(p.agents)||next!==shape))draft.refresh()
  if(first&&p.conflicts.length)toast('快捷键已被占用：'+p.conflicts.join('、')+'，也可用菜单栏快捷输入');
  shape=next;if(side==='connect'&&(previousConnection!==p.connected||previousAgents!==JSON.stringify(p.agents)))sessionList()
 };
 $('#connect').onclick=()=>{sessionList();post('connect')};
 $('#settings').onclick=settings;$('#day').onclick=()=>post('journal');$('#create').onclick=()=>post('capture');$('#jump').onclick=jump;
 $('#fish').onclick=()=>post('capture');
+initCanvas();
 $('#sample').onclick=()=>post('sample');
 $('#start').onsubmit=e=>{e.preventDefault();post('create',{id:'root',kind:'task',text:$('#goal').value});$('#goal').value=''};
 document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>post(b.dataset.nav));
 $('#fit').onclick=fit;$('#minus').onclick=()=>zoom(scale/1.16);$('#plus').onclick=()=>zoom(scale*1.16);$('#scale').onclick=()=>zoom(1);
-main.onpointerdown=e=>{if(e.target!==main&&e.target!==$('#world'))return;closeSide();drag=[e.clientX-x,e.clientY-y];main.setPointerCapture(e.pointerId)};
+main.onpointerdown=e=>{if(e.target!==main&&e.target!==$('#world'))return;closeSide();closeComposer();cancelLink();drag=[e.clientX-x,e.clientY-y];main.setPointerCapture(e.pointerId)};
 main.onpointermove=e=>{if(drag){followFit=false;x=e.clientX-drag[0];y=e.clientY-drag[1];transform()}};
 main.onpointerup=main.onpointercancel=()=>drag=null;
-main.onwheel=e=>{if(e.target.closest('aside'))return;e.preventDefault();if(e.ctrlKey||e.metaKey)zoom(scale*Math.exp(-e.deltaY/130),e.clientX,e.clientY-main.offsetTop);else{followFit=false;x-=e.deltaX;y-=e.deltaY;transform()}};
+main.onwheel=e=>{if(e.target.closest('aside,#composer'))return;e.preventDefault();if(e.ctrlKey||e.metaKey)zoom(scale*Math.exp(-e.deltaY/130),e.clientX,e.clientY-main.offsetTop);else{followFit=false;x-=e.deltaX;y-=e.deltaY;transform()}};
 function zen(){
  document.body.classList.toggle('zen');
  $('#zen').textContent=document.body.classList.contains('zen')?'退出 Zen':'Zen';
@@ -255,6 +251,11 @@ function zen(){
 $('#zen').onclick=zen;
 window.onkeydown=e=>{
  if(!e.isComposing&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&e.key.toLowerCase()==='z'&&!e.target.closest('input,textarea,select'))zen();
- if(e.key==='Escape')closeSide();if(e.metaKey&&e.key==='f'){e.preventDefault();jump()}};
+ if(e.key==='Escape'){endDrag(true);cancelLink();closeComposer();closeSide()}
+ if(!e.target.closest('input,textarea,select') && !e.isComposing){
+   if(e.metaKey&&e.key.toLowerCase()==='z'&&lastRemoved){e.preventDefault();undoRemoval(lastRemoved)}
+   if(!draft&&!side&&!linkFrom&&e.key.toLowerCase()==='a'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();composer()}
+ }
+ if(e.metaKey&&e.key==='f'){e.preventDefault();jump()}};
 window.onresize=()=>{if(tree)fit()};
 post('ready');

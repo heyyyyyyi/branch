@@ -2,7 +2,7 @@ import AppKit
 
 // Use the local app's own icon. The web view never needs remote image access.
 enum Applications {
-    static let ids = ["vscode":"com.microsoft.VSCode","chrome":"com.google.Chrome","notion":"notion.id"]
+    static let ids = ["codex":"com.openai.codex","vscode":"com.microsoft.VSCode","chrome":"com.google.Chrome","notion":"notion.id"]
     static func icons(terminal:String) -> [String:String] {
         var result = [String:String]()
         var apps = ids
